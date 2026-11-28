@@ -143,12 +143,12 @@ test('generated levels have a pin row and a reach-the-safe-zone ending', () => {
   }
 });
 
-test('generated survival levels are ringed with edge, enemy pins at the bottom', () => {
+test('generated survival levels have enemy pins at the bottom and no edge', () => {
   // Unity's five survival-only levels have no pins at all and are ringed
   // with edge cells — but the ObjectivesBox flips a level's pins into
   // enemy pins while a survival timer runs, and Sam (Nov 28) wants the
   // survival factories to use that: enemy pins along the bottom edge
-  // only, the other three sides edge. The piggy beelines for the pins
+  // only, and no edge cells anywhere. The piggy beelines for the pins
   // and the player walls it off to survive N turns, then walks it onto
   // a (now safe) pin — so survival levels end by reaching the safe zone.
   const cfg = {
@@ -160,8 +160,8 @@ test('generated survival levels are ringed with edge, enemy pins at the bottom',
   };
   const { level } = generateLevel('surv-pins', cfg);
   assert.ok(!level.grid.flat().includes(T.PIN), 'no safe pins anywhere');
+  assert.ok(!level.grid.flat().includes(T.EDGE), 'no edge cells anywhere');
   assert.ok(level.grid[0].every((t) => t === T.ENEMY_PIN), 'bottom row is enemy pins');
-  assert.ok(level.grid[level.grid.length - 1].every((t) => t === T.EDGE), 'top row is edge');
   assert.equal(level.objectives.ReachEdge, true);
   assert.equal(level.objectives.SurvivalTurnCount, 7);
 });
@@ -862,10 +862,11 @@ test('a survival level gets enemy pins along the bottom only', () => {
   const w = level.grid[0].length;
   // JSON row 0 is the bottom edge on screen.
   assert.ok(level.grid[0].every((t) => t === T.ENEMY_PIN), 'the bottom row is enemy pins');
-  assert.ok(level.grid[h - 1].every((t) => t === T.EDGE), 'the top row stays edge');
+  assert.ok(!level.grid.flat().includes(T.EDGE), 'no edge cells anywhere');
+  assert.ok(level.grid[h - 1].every((t) => t !== T.ENEMY_PIN), 'the top row has no pins');
   for (let r = 1; r < h; r++) {
-    assert.equal(level.grid[r][0], T.EDGE, 'the left side stays edge');
-    assert.equal(level.grid[r][w - 1], T.EDGE, 'the right side stays edge');
+    assert.notEqual(level.grid[r][0], T.ENEMY_PIN, 'the left side has no pins');
+    assert.notEqual(level.grid[r][w - 1], T.ENEMY_PIN, 'the right side has no pins');
   }
   assert.equal(level.objectives.ReachEdge, true, 'survival now ends by reaching a pin');
   assert.equal(level.objectives.SurvivalTurnCount, 5);

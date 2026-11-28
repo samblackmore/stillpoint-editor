@@ -1,9 +1,9 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-preview / tap-to-commit input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=46';
-import { Renderer } from './render.js?v=46';
-import { parseLevel } from './levels.js?v=46';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=46';
+import { Game } from './engine.js?v=47';
+import { Renderer } from './render.js?v=47';
+import { parseLevel } from './levels.js?v=47';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=47';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';

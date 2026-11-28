@@ -7,9 +7,9 @@
 // around the seeds. Everything else is placed by rejection sampling with
 // minimum-separation rules (LayoutCells), retrying the whole level up to
 // 100 times when a placement fails.
-import { T } from './types.js?v=46';
-import { RNG } from './rng.js?v=46';
-import { Nav, ORIENTATION } from './nav.js?v=46';
+import { T } from './types.js?v=47';
+import { RNG } from './rng.js?v=47';
+import { Nav, ORIENTATION } from './nav.js?v=47';
 
 const DENSITY = { VerySparse: 1.5, Sparse: 1.3, Normal: 1, Dense: 0.75 };
 
@@ -166,22 +166,16 @@ function tryGenerate(rng, cfg, color) {
   if (cfg.edgeRight) for (const row of layout.cells) row[layout.width - 1] = T.EDGE;
 
   if (survivalMode) {
-    // Survival mode: enemy pins along the bottom edge only (Sam, Nov 28).
-    // Unity's five survival-only levels have no pins at all, but the
+    // Survival mode: enemy pins along the bottom edge only, and nothing
+    // else (Sam, Nov 28) — no edge cells anywhere. Unity's five
+    // survival-only levels are ringed with edge cells, but the
     // ObjectivesBox flips a level's pins into enemy pins while a
     // survival timer runs — a red pin that catches the piggy, turning
-    // safe once the required turn count is reached. So the bottom row
-    // (JSON row 0) is enemy pins and the other three sides stay edge
-    // cells (the void), as in Unity's survival levels (level0.json).
-    // The piggy beelines for the pins and the player walls it off to
-    // survive N turns, then walks it onto a (now safe) pin.
-    for (let x = 0; x < layout.width; x++) {
-      layout.cells[layout.height - 1][x] = T.EDGE;
-    }
-    for (const row of layout.cells) {
-      row[0] = T.EDGE;
-      row[layout.width - 1] = T.EDGE;
-    }
+    // safe once the required turn count is reached — and Sam wants just
+    // the pins. The bottom row (JSON row 0) is enemy pins; the rest of
+    // the board is open. The piggy beelines for the pins and the player
+    // walls it off to survive N turns, then walks it onto a (now safe)
+    // pin.
     for (let x = 0; x < layout.width; x++) {
       layout.cells[0][x] = T.ENEMY_PIN;
     }
