@@ -1082,15 +1082,19 @@ test('the Ordered Diamonds factory rolls random pin edges', () => {
 
 // ---------- path ribbon alpha (v51) ----------
 
-test('ribbonAlpha follows Unity DrawLine keys by path length', () => {
-  // Unity Character.DrawLine: 1.0 at the character, 0.3 after the
-  // first dot, holding 0.3 until the last dot, then 0 at the far
-  // end. t is the fraction along the path, n the step count.
+test('ribbonAlpha fades gradually along the whole path, no plateau', () => {
+  // Unity's DrawLine keys hold 0.3 from the first dot to the last,
+  // but that hold reads on screen as a long flat plateau in the
+  // middle of the path (live check, Nov 28). Sam's read of Unity
+  // is a gradual fade along the whole length, so the port fades
+  // steadily from 0.3 after the first dot down to 0 at the far end.
   const approx = (a, b) => Math.abs(a - b) < 1e-9;
   assert.ok(approx(ribbonAlpha(0, 10), 1), '1.0 at the character');
   assert.ok(approx(ribbonAlpha(0.1, 10), 0.3), '0.3 after the first dot');
-  assert.ok(approx(ribbonAlpha(0.5, 10), 0.3), 'holds 0.3 mid-path');
-  assert.ok(approx(ribbonAlpha(0.9, 10), 0.3), 'still 0.3 at the last dot');
+  assert.ok(ribbonAlpha(0.5, 10) > 0 && ribbonAlpha(0.5, 10) < 0.3,
+    'mid-path is dimmer than 0.3 — it keeps fading, no plateau');
+  assert.ok(ribbonAlpha(0.9, 10) > 0 && ribbonAlpha(0.9, 10) < ribbonAlpha(0.5, 10),
+    'near the end is dimmer still');
   assert.ok(approx(ribbonAlpha(1, 10), 0), '0 at the far end');
   assert.ok(ribbonAlpha(0.05, 10) > 0.3 && ribbonAlpha(0.05, 10) < 1,
     'drops gradually over the first step, not a hard step');

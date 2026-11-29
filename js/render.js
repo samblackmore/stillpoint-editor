@@ -120,8 +120,8 @@
 //     level JSONs carry no colour, so one blue for now).
 //   - EndPoint prefab is white hex-outline segments: the safe zone is a
 //     white hex outline, with the small green waypoint diamond inside it.
-import { T } from './types.js?v=51';
-import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=51';
+import { T } from './types.js?v=52';
+import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=52';
 
 // CollectableBase explosion (Unity): on pickup the 6 hex segments fly
 // apart in six directions — easeOutQuad over 1s (ExplodeTweenType 2),
@@ -238,24 +238,28 @@ export function previewOverlayAlpha(d, maxDist = PREVIEW_FADE_DIST) {
 }
 
 // Alpha of the path ribbon at fraction `t` along the path (0 at the
-// character, 1 at the far end) for a path of `n` steps — Unity's
-// DrawLine alpha keys (Character.cs): 1.0 at the character, 0.3 after
-// the first dot, holding 0.3 until the last dot, then 0 at the far
-// end. A 1-cell path is a straight fade from 1.0 to 0 (the 0.3
-// plateau has no room). This is a function of PATH length — the
-// LineRenderer gradient is evaluated along the line — so the ribbon
-// fades gradually with flood distance from the player whatever
-// shape the path takes.
+// character, 1 at the far end) for a path of `n` steps. Unity's
+// DrawLine keys are 1.0 at the character, 0.3 after the first dot,
+// HOLDING 0.3 until the last dot, then 0 at the far end — but that
+// hold reads on screen as a long flat plateau in the middle of the
+// path, not a fade (live check, Nov 28: solid at the drifter, then
+// a muted tone that doesn't progress for half the path, then a fade
+// at the very end). Sam's read of Unity is a gradual fade along
+// the whole length, so the port fades gradually instead: 1.0 at the
+// character, 0.3 after the first dot, then a steady fade from 0.3
+// to 0 over the rest of the path. A 1-cell path is a straight fade
+// from 1.0 to 0 (the 0.3 plateau has no room). This is a function
+// of PATH length — the LineRenderer gradient is evaluated along
+// the line — so the ribbon fades gradually with flood distance
+// from the player whatever shape the path takes.
 export function ribbonAlpha(t, n) {
   if (t <= 0) return 1;
   if (t >= 1) return 0;
   if (n <= 1) return 1 - t;
   const a = 0.3;
   const highEnd = 1 / n;
-  const fadeStart = (n - 1) / n;
   if (t <= highEnd) return 1 + (a - 1) * (t / highEnd);
-  if (t <= fadeStart) return a;
-  return a * (1 - (t - fadeStart) / (1 - fadeStart));
+  return a * (1 - (t - highEnd) / (1 - highEnd));
 }
 
 export class Renderer {
