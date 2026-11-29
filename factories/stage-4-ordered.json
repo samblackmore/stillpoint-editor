@@ -84,6 +84,7 @@
   "edgeTop": false,
   "edgeLeft": false,
   "edgeRight": false,
-  "orderObjective": true
+  "orderObjective": true,
+  "pinEdges": "random"
  }
 }

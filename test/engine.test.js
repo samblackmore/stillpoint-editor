@@ -11,7 +11,7 @@ import { T } from '../js/types.js';
 import { Game, MOVE_MS, MOVE_SNAP_MS } from '../js/engine.js';
 import { Renderer, previewOverlayAlpha } from '../js/render.js';
 import { parseLevel } from '../js/levels.js';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from '../js/generator.js';
+import { generateLevel, dailySeed, DEFAULT_CONFIG, PIN_EDGE_SETS } from '../js/generator.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url)) + '/..';
 
@@ -1000,4 +1000,82 @@ test('the AI factories are gone and the remaining factories are roomier', () => 
   assert.deepEqual(end.settings.width, { min: 21, max: 21 }, 'The End is untouched');
   const factoriesJs = readFileSync(path.join(ROOT, 'js/factories.js'), 'utf8');
   assert.ok(!factoriesJs.includes('aiGrid'), 'the Factories page has no AI section');
+});
+
+// ---------- randomized pin edges (v50) ----------
+
+test('pinEdges random moves the safe zone around the board', () => {
+  // Sam, Nov 28: the Ordered Diamonds factory deviates from its
+  // chapter — the pins can run along one edge (top/bottom/left/right),
+  // two opposite edges (left+right or top+bottom), or all four.
+  // Across many seeds the pins should show up on more than just the
+  // bottom, and every level should still have a reachable pin.
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    pinEdges: 'random',
+    endPoints: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    lures: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 2, max: 3, mustCollectAtLeast: 2, canCollectNoMoreThan: 0 },
+    orderObjective: true,
+  };
+  const seenEdges = new Set();
+  for (let i = 0; i < 40; i++) {
+    const { level } = generateLevel(`pin-edges-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const h = level.grid.length;
+    const w = level.grid[0].length;
+    const hasPin = (r, c) => level.grid[r][c] === T.PIN;
+    if (level.grid[0].some((t) => t === T.PIN)) seenEdges.add('bottom');
+    if (level.grid[h - 1].some((t) => t === T.PIN)) seenEdges.add('top');
+    if (level.grid.some((row) => hasPin(0, 0) || row[0] === T.PIN)) seenEdges.add('left');
+    if (level.grid.some((row) => row[w - 1] === T.PIN)) seenEdges.add('right');
+    assert.ok(level.grid.flat().includes(T.PIN), 'the level has pins');
+    assert.equal(level.objectives.ReachEdge, true);
+  }
+  assert.ok(seenEdges.has('bottom'), 'pins appear on the bottom sometimes');
+  assert.ok(seenEdges.has('top'), 'pins appear on the top sometimes');
+  assert.ok(seenEdges.has('left') || seenEdges.has('right'), 'pins appear on a side sometimes');
+  assert.ok(seenEdges.size >= 3, `pins move around the board (saw ${[...seenEdges]})`);
+});
+
+test('pinEdges bottom keeps the hand-made pin row', () => {
+  // The default: pins only along the bottom row (JSON row 0), as in
+  // the hand-made levels.
+  const cfg = { ...DEFAULT_CONFIG, pinEdges: 'bottom' };
+  for (let i = 0; i < 10; i++) {
+    const { level } = generateLevel(`pin-bottom-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const h = level.grid.length;
+    const w = level.grid[0].length;
+    assert.ok(level.grid[0].every((t) => t === T.PIN), 'the bottom row is all pins');
+    for (let r = 1; r < h; r++) {
+      for (let c = 0; c < w; c++) {
+        assert.notEqual(level.grid[r][c], T.PIN, `no pin off the bottom row (found at ${r},${c})`);
+      }
+    }
+  }
+});
+
+test('the pin-edge sets are the seven Sam listed', () => {
+  // One edge (top/bottom/left/right), two opposite edges
+  // (left+right or top+bottom), or all four.
+  assert.deepEqual(PIN_EDGE_SETS, [
+    ['bottom'],
+    ['top'],
+    ['left'],
+    ['right'],
+    ['left', 'right'],
+    ['top', 'bottom'],
+    ['top', 'bottom', 'left', 'right'],
+  ]);
+});
+
+test('the Ordered Diamonds factory rolls random pin edges', () => {
+  const doc = JSON.parse(readFileSync(path.join(ROOT, 'factories/stage-4-ordered.json'), 'utf8'));
+  assert.equal(doc.settings.pinEdges, 'random', 'Ordered Diamonds randomizes its pin edges');
+  const { level } = generateLevel('ordered-pins', doc.settings, doc.color);
+  assert.ok(level, 'an Ordered Diamonds level generates');
+  assert.ok(level.grid.flat().includes(T.PIN), 'it has pins');
+  assert.equal(level.objectives.CollectOrder.length, level.grid.flat().filter((t) => t === T.COLLECTABLE).length,
+    'the order covers every diamond');
 });

@@ -7,9 +7,9 @@
 // around the seeds. Everything else is placed by rejection sampling with
 // minimum-separation rules (LayoutCells), retrying the whole level up to
 // 100 times when a placement fails.
-import { T } from './types.js?v=49';
-import { RNG } from './rng.js?v=49';
-import { Nav, ORIENTATION } from './nav.js?v=49';
+import { T } from './types.js?v=50';
+import { RNG } from './rng.js?v=50';
+import { Nav, ORIENTATION } from './nav.js?v=50';
 
 const DENSITY = { VerySparse: 1.5, Sparse: 1.3, Normal: 1, Dense: 0.75 };
 
@@ -38,6 +38,12 @@ export const DEFAULT_CONFIG = {
   edgeLeft: false,
   edgeRight: false,
   orderObjective: false,
+  // Which screen edge(s) the pins (the safe zone) run along.
+  // 'bottom' is the hand-made behaviour (a full pin row along the
+  // bottom). 'random' rolls one of the pin-edge sets below per level —
+  // a factory can deviate from its chapter this way for better
+  // randomized playability (Sam, Nov 28, Ordered Diamonds first).
+  pinEdges: 'bottom',
 };
 
 function rv(rng, { min, max }) {
@@ -115,6 +121,43 @@ class Layout {
   }
 }
 
+// Pin-edge sets for pinEdges: 'random' (Sam, Nov 28). One edge (top,
+// bottom, left or right), two edges (left+right or top+bottom), or
+// all four. The edges are screen edges — JSON row 0 is the bottom on
+// screen (the renderer Y-flips), so 'bottom' is JSON row 0 and 'top'
+// is JSON row h-1.
+export const PIN_EDGE_SETS = [
+  ['bottom'],
+  ['top'],
+  ['left'],
+  ['right'],
+  ['left', 'right'],
+  ['top', 'bottom'],
+  ['top', 'bottom', 'left', 'right'],
+];
+
+// Place a pin ring along one screen edge of the layout. If that edge
+// is an EDGE border (from the edge flags), the pins sit one cell in —
+// edgeTop is JSON row 0 (the bottom on screen), edgeBottom is JSON
+// row h-1 (the top on screen). EDGE cells are never overwritten.
+function placePinsOnEdge(layout, edge, cfg) {
+  const W = layout.width;
+  const H = layout.height;
+  if (edge === 'bottom') {
+    const r = cfg.edgeTop ? 1 : 0;
+    for (let x = 0; x < W; x++) if (layout.cells[r][x] !== T.EDGE) layout.cells[r][x] = T.PIN;
+  } else if (edge === 'top') {
+    const r = cfg.edgeBottom ? H - 2 : H - 1;
+    for (let x = 0; x < W; x++) if (layout.cells[r][x] !== T.EDGE) layout.cells[r][x] = T.PIN;
+  } else if (edge === 'left') {
+    const c = cfg.edgeLeft ? 1 : 0;
+    for (let r = 0; r < H; r++) if (layout.cells[r][c] !== T.EDGE) layout.cells[r][c] = T.PIN;
+  } else if (edge === 'right') {
+    const c = cfg.edgeRight ? W - 2 : W - 1;
+    for (let r = 0; r < H; r++) if (layout.cells[r][c] !== T.EDGE) layout.cells[r][c] = T.PIN;
+  }
+}
+
 function tryGenerate(rng, cfg, color) {
   const width = rv(rng, cfg.width);
   const height = rv(rng, cfg.height);
@@ -180,19 +223,22 @@ function tryGenerate(rng, cfg, color) {
       layout.cells[0][x] = T.ENEMY_PIN;
     }
   } else {
-    // Pins: the bottom row (JSON row 0) is the drifter's destination — in
-    // the hand-made levels it's a full row of pin rings along the bottom
-    // edge of the screen, and ReachEdge ("reach safe zone") is the
-    // ending on 207 of 231 of them. Placed after the walls and the edge
-    // border, so the pin row overwrites walls there (as in the hand-made
-    // levels, where the pin row is clear) but never edge cells — with
-    // edgeTop the pins sit one row in from the bottom edge border.
-    // Items are laid out after this, and layoutCells never overwrites
-    // a pin (see above).
-    const pinRow = cfg.edgeTop ? 1 : 0;
-    for (let x = 0; x < layout.width; x++) {
-      if (layout.cells[pinRow][x] !== T.EDGE) layout.cells[pinRow][x] = T.PIN;
-    }
+    // Pins: the drifter's destination — in the hand-made levels it's
+    // a full row of pin rings along the bottom edge of the screen, and
+    // ReachEdge ("reach safe zone") is the ending on 207 of 231 of
+    // them. Placed after the walls and the edge border, so the pin
+    // row overwrites walls there (as in the hand-made levels, where
+    // the pin row is clear) but never edge cells. Items are laid out
+    // after this, and layoutCells never overwrites a pin (see above).
+    // pinEdges 'bottom' is that hand-made behaviour. pinEdges
+    // 'random' rolls a pin-edge set per level instead (see
+    // PIN_EDGE_SETS) — the pins can run along any one edge, a pair
+    // of opposite edges, or all four, so the drifter's destination
+    // moves around the board.
+    const edges = cfg.pinEdges === 'random'
+      ? PIN_EDGE_SETS[rng.rangeInt(0, PIN_EDGE_SETS.length - 1)]
+      : ['bottom'];
+    for (const edge of edges) placePinsOnEdge(layout, edge, cfg);
   }
 
   const ok =
