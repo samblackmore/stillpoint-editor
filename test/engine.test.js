@@ -1085,21 +1085,23 @@ test('the Ordered Diamonds factory rolls random pin edges', () => {
 test('ribbonAlpha fades gradually along the whole path, no plateau', () => {
   // Unity's DrawLine keys hold 0.3 from the first dot to the last,
   // but that hold reads on screen as a long flat plateau in the
-  // middle of the path (live check, Nov 28). Sam's read of Unity
-  // is a gradual fade along the whole length, so the port fades
-  // steadily from 0.3 after the first dot down to 0 at the far end.
+  // middle of the path (live check, Nov 28) — and the v52 attempt
+  // (0.3 after the first dot, then a steady fade from 0.3 to 0)
+  // still read flat, the middle sitting at 0.20–0.27 for a third
+  // of the path. Sam's read of Unity is a gradual fade along the
+  // whole length, so the port fades steadily and evenly: a straight
+  // line from the character to the far end, scaled to 0.7 so the
+  // ribbon stays dimmer than the step dots (1.0 -> 0.4) and the
+  // dots still pop against it.
   const approx = (a, b) => Math.abs(a - b) < 1e-9;
   assert.ok(approx(ribbonAlpha(0, 10), 1), '1.0 at the character');
-  assert.ok(approx(ribbonAlpha(0.1, 10), 0.3), '0.3 after the first dot');
-  assert.ok(ribbonAlpha(0.5, 10) > 0 && ribbonAlpha(0.5, 10) < 0.3,
-    'mid-path is dimmer than 0.3 — it keeps fading, no plateau');
-  assert.ok(ribbonAlpha(0.9, 10) > 0 && ribbonAlpha(0.9, 10) < ribbonAlpha(0.5, 10),
-    'near the end is dimmer still');
+  assert.ok(approx(ribbonAlpha(0.5, 10), 0.35), '0.35 halfway — an even fade, not a plateau');
+  assert.ok(approx(ribbonAlpha(0.25, 10), 0.525), '0.525 at a quarter');
+  assert.ok(approx(ribbonAlpha(0.75, 10), 0.175), '0.175 at three quarters');
   assert.ok(approx(ribbonAlpha(1, 10), 0), '0 at the far end');
-  assert.ok(ribbonAlpha(0.05, 10) > 0.3 && ribbonAlpha(0.05, 10) < 1,
-    'drops gradually over the first step, not a hard step');
-  assert.ok(ribbonAlpha(0.95, 10) > 0 && ribbonAlpha(0.95, 10) < 0.3,
-    'fades gradually over the last step');
+  assert.ok(ribbonAlpha(0.1, 10) > ribbonAlpha(0.5, 10)
+    && ribbonAlpha(0.5, 10) > ribbonAlpha(0.9, 10),
+    'the fade progresses steadily — no flat stretch in the middle');
   // A 1-cell path is a straight fade (the 0.3 plateau has no room).
   assert.ok(approx(ribbonAlpha(0, 1), 1), '1-cell: 1.0 at the character');
   assert.ok(approx(ribbonAlpha(0.5, 1), 0.5), '1-cell: 0.5 halfway');

@@ -8,7 +8,7 @@
 import {
   buildFactoryForm, fillFactoryForm, readFactoryForm,
   applyFactoryOverride, newFactoryDoc,
-} from './factory-editor.js?v=53';
+} from './factory-editor.js?v=54';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -156,9 +156,15 @@ async function render() {
 // ---- Editor ----
 
 let editingFactory = null;
+// Deleting a custom factory is a two-tap confirm, inline in the
+// button — the old native confirm() is auto-cancelled by automated
+// browsers, so the delete never ran there (live check, Nov 28).
+// First tap arms it, second tap deletes.
+let deleteArmed = false;
 
 function showEditor(factory) {
   editingFactory = factory;
+  deleteArmed = false;
   const edited = !factory.custom && !!readStore(FACTORY_OVERRIDE_KEY)[factory.id];
   $('factoryEditName').innerHTML = `${escapeHtml(factory.name)}${edited ? ' <span class="tag-edited">edited</span>' : ''}`;
   fillFactoryForm(factory);
@@ -228,7 +234,13 @@ $('factoryGenerateBtn').addEventListener('click', () => {
 $('factoryResetBtn').addEventListener('click', async () => {
   if (!editingFactory) return;
   if (editingFactory.custom) {
-    if (!confirm(`Delete the custom factory "${editingFactory.name}"?`)) return;
+    if (!deleteArmed) {
+      deleteArmed = true;
+      $('factoryResetBtn').textContent = 'Tap again to delete';
+      $('factoryEditStatus').textContent = `Tap "Tap again to delete" to permanently delete "${editingFactory.name}".`;
+      return;
+    }
+    deleteArmed = false;
     const custom = readStore(CUSTOM_FACTORY_KEY);
     delete custom[editingFactory.id];
     writeStore(CUSTOM_FACTORY_KEY, custom);

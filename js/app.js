@@ -1,10 +1,10 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-preview / tap-to-commit input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=53';
-import { Renderer } from './render.js?v=53';
-import { parseLevel } from './levels.js?v=53';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=53';
-import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=53';
+import { Game } from './engine.js?v=54';
+import { Renderer } from './render.js?v=54';
+import { parseLevel } from './levels.js?v=54';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=54';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=54';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -473,9 +473,12 @@ async function renderFactorySelect(keepId) {
 }
 
 let editingFactory = null;
+// Two-tap delete confirm state (see the Reset handler).
+let deleteArmed = false;
 
 function showFactoryInEditor(factory) {
   editingFactory = factory;
+  deleteArmed = false;
   const edited = !factory.custom && !!readStore(FACTORY_OVERRIDE_KEY)[factory.id];
   $('factoryEditName').innerHTML = `${escapeHtml(factory.name)}${edited ? ' <span class="tag-edited">edited</span>' : ''}`;
   fillFactoryForm(factory);
@@ -606,7 +609,16 @@ document.addEventListener('DOMContentLoaded', () => {
   $('factoryResetBtn').addEventListener('click', async () => {
     if (!editingFactory) return;
     if (editingFactory.custom) {
-      if (!confirm(`Delete the custom factory "${editingFactory.name}"?`)) return;
+      // Two-tap confirm, inline in the button — the old native
+      // confirm() is auto-cancelled by automated browsers, so the
+      // delete never ran there (live check, Nov 28).
+      if (!deleteArmed) {
+        deleteArmed = true;
+        $('factoryResetBtn').textContent = 'Tap again to delete';
+        $('factoryEditStatus').textContent = `Tap "Tap again to delete" to permanently delete "${editingFactory.name}".`;
+        return;
+      }
+      deleteArmed = false;
       const custom = readStore(CUSTOM_FACTORY_KEY);
       delete custom[editingFactory.id];
       writeStore(CUSTOM_FACTORY_KEY, custom);
