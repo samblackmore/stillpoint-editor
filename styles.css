@@ -53,64 +53,44 @@ body {
 a { color: var(--accent-dark); }
 
 /* Site header: a full-width bar above the game (or the home screen),
-   in the game's own colours — breadcrumbs on the left, the
-   white/yellow toggle on the right. The header is the one part of the
-   page that isn't the game blue, so its background is switchable
-   (white / player yellow) with the little toggle on the right. */
+   in the game's own colours — breadcrumbs on the left. The header is
+   the one part of the page that isn't the game blue, and it's always
+   the player yellow now (the white/yellow toggle is gone, Sam Nov 28).
+   A breadcrumb that gets too long runs off the right edge instead of
+   wrapping to a second line. */
 header.top {
   padding: 12px 20px;
   display: flex;
   align-items: center;
   gap: 16px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow: hidden;
   flex-shrink: 0;
+  background: var(--accent);
   border-bottom: 1px solid rgba(15, 30, 40, 0.15);
 }
 
 /* Breadcrumbs: the header is no longer a big title + nav — it's the
    path to where you are. Home is a little house icon; the last crumb
-   is the current page. Links are dark blue on both header themes. */
+   is the current page. Links are dark blue on the yellow header.
+   Crumbs never shrink or wrap — a long trail just runs off the right
+   edge, clipped by the header. */
 .crumbs {
   display: flex;
   gap: 8px;
   align-items: center;
   font-size: 15px;
   min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-.crumb { color: #3f5666; text-decoration: none; white-space: nowrap; }
+.crumb { color: #3f5666; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
 .crumb:hover { text-decoration: underline; }
 .crumb.current { font-weight: 600; }
 .crumb.home { display: flex; align-items: center; }
 .crumb.home svg { width: 22px; height: 22px; display: block; }
-.crumb-sep { color: rgba(63, 86, 102, 0.5); }
-
-/* White header: dark-blue text on white. */
-header.top.theme-white { background: #fff; }
-
-/* Yellow header: the player yellow as the background, dark blue for
-   everything on it — the yellow IS the accent here. */
-header.top.theme-yellow { background: var(--accent); }
-
-/* The header-colour toggle: a little split white/yellow swatch. */
-.theme-toggle {
-  margin-left: auto;
-  background: transparent;
-  border: none;
-  padding: 4px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-}
-
-.theme-swatch {
-  display: block;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #fff 50%, #ffc700 50%);
-  border: 1px solid rgba(63, 86, 102, 0.45);
-}
+.crumb-sep { color: rgba(63, 86, 102, 0.5); flex-shrink: 0; }
 
 main {
   flex: 1;

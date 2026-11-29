@@ -1,9 +1,9 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-preview / tap-to-commit input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=48';
-import { Renderer } from './render.js?v=48';
-import { parseLevel } from './levels.js?v=48';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=48';
+import { Game } from './engine.js?v=49';
+import { Renderer } from './render.js?v=49';
+import { parseLevel } from './levels.js?v=49';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=49';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -595,22 +595,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (finishTimer !== null) return;
     if (game) startLevel(game.def, currentMeta);
   });
-  // Header colour toggle (white / player yellow), remembered across
-  // visits. No close button on the game screen any more — the header
+  // No close button on the game screen any more — the header
   // nav and the browser back button cover going back.
-  const THEME_KEY = 'stillpoint-header-theme';
-  const header = $('siteHeader');
-  const applyTheme = (theme) => {
-    header.classList.toggle('theme-white', theme === 'white');
-    header.classList.toggle('theme-yellow', theme === 'yellow');
-    try { localStorage.setItem(THEME_KEY, theme); } catch { /* private mode */ }
-  };
-  $('themeToggle').addEventListener('click', () => {
-    applyTheme(header.classList.contains('theme-white') ? 'yellow' : 'white');
-  });
-  let savedTheme = 'white';
-  try { savedTheme = localStorage.getItem(THEME_KEY) || 'white'; } catch { /* private mode */ }
-  applyTheme(savedTheme === 'yellow' ? 'yellow' : 'white');
   $('randomBtn').addEventListener('click', () => {
     const seed = $('randomSeed').value.trim() || String(Math.floor(Math.random() * 1e9));
     const factory = $('factorySelect').value;

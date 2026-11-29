@@ -2,7 +2,6 @@
 // what it contains. Data comes from factories/index.json + one JSON per
 // factory; saved edits and custom factories come from the same
 // localStorage keys the menu's factory editor uses.
-const THEME_KEY = 'stillpoint-header-theme';
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
 
@@ -19,19 +18,8 @@ function readStore(key) {
   catch { return {}; }
 }
 
-// Header colour toggle (same as the menu page).
-const header = $('siteHeader');
-const applyTheme = (theme) => {
-  header.classList.toggle('theme-white', theme === 'white');
-  header.classList.toggle('theme-yellow', theme === 'yellow');
-  try { localStorage.setItem(THEME_KEY, theme); } catch { /* private mode */ }
-};
-$('themeToggle').addEventListener('click', () => {
-  applyTheme(header.classList.contains('theme-white') ? 'yellow' : 'white');
-});
-let savedTheme = 'white';
-try { savedTheme = localStorage.getItem(THEME_KEY) || 'white'; } catch { /* private mode */ }
-applyTheme(savedTheme === 'yellow' ? 'yellow' : 'white');
+// (The header is always player yellow now — the white/yellow
+// toggle was removed, Sam Nov 28.)
 
 // ---- Icons (inline SVG, 14px) ----
 const svg = (inner, fill) =>
