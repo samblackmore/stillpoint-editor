@@ -120,8 +120,8 @@
 //     level JSONs carry no colour, so one blue for now).
 //   - EndPoint prefab is white hex-outline segments: the safe zone is a
 //     white hex outline, with the small green waypoint diamond inside it.
-import { T } from './types.js?v=50';
-import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=50';
+import { T } from './types.js?v=51';
+import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=51';
 
 // CollectableBase explosion (Unity): on pickup the 6 hex segments fly
 // apart in six directions — easeOutQuad over 1s (ExplodeTweenType 2),
@@ -235,6 +235,27 @@ const PREVIEW_FADE_DIST = 6;
 // itself is under the ghost hex anyway).
 export function previewOverlayAlpha(d, maxDist = PREVIEW_FADE_DIST) {
   return 0.15 * (1 - Math.max(0, d - 1) / (maxDist - 1));
+}
+
+// Alpha of the path ribbon at fraction `t` along the path (0 at the
+// character, 1 at the far end) for a path of `n` steps — Unity's
+// DrawLine alpha keys (Character.cs): 1.0 at the character, 0.3 after
+// the first dot, holding 0.3 until the last dot, then 0 at the far
+// end. A 1-cell path is a straight fade from 1.0 to 0 (the 0.3
+// plateau has no room). This is a function of PATH length — the
+// LineRenderer gradient is evaluated along the line — so the ribbon
+// fades gradually with flood distance from the player whatever
+// shape the path takes.
+export function ribbonAlpha(t, n) {
+  if (t <= 0) return 1;
+  if (t >= 1) return 0;
+  if (n <= 1) return 1 - t;
+  const a = 0.3;
+  const highEnd = 1 / n;
+  const fadeStart = (n - 1) / n;
+  if (t <= highEnd) return 1 + (a - 1) * (t / highEnd);
+  if (t <= fadeStart) return a;
+  return a * (1 - (t - fadeStart) / (1 - fadeStart));
 }
 
 export class Renderer {
@@ -603,39 +624,79 @@ export class Renderer {
           ? Math.min(1, Math.max(0, (now - ribbonAt) / 300))
           : 1;
         if (ribbonP > 0) {
-          // Unity's DrawLine gradient: alpha 1.0 at the character,
-          // 0.3 after the first dot, holding 0.3 until the last dot,
-          // then fading to 0 at the far end. Approximated with a
-          // linear gradient along start -> end (Unity's is along the
-          // path length; same endpoints, same stops).
-          const last = path[path.length - 1];
-          const endX = this.cellCenterX(last.row, last.col);
-          const endY = this.cellCenterY(last.row);
+          // Unity's DrawLine gradient is evaluated along the PATH
+          // LENGTH (the LineRenderer gradient runs along the line),
+          // so the ribbon fades gradually with flood distance from
+          // the player. The old code used one createLinearGradient
+          // along the straight start -> end line, so on a bent path
+          // the alpha was set by the straight-line projection — a
+          // U-shaped path read as solid for the first half and
+          // faded for the second half (Sam, Nov 28, Caverns seed
+          // 586428070). Now the ribbon is filled segment by segment
+          // as quads with miter joins: each quad gets a gradient
+          // from ribbonAlpha at its two ends, the quads share edges
+          // exactly (no double-draw, no gaps), and the alpha follows
+          // the path whatever shape it takes. The far end always
+          // fades to 0 — even on a 1-cell path (Sam, Nov 27); the
+          // destination ring still marks the end.
           const n = path.length;
-          const grad = ctx.createLinearGradient(startX, startY, endX, endY);
-          grad.addColorStop(0, hexA(color, 1));
-          if (n > 1) {
-            grad.addColorStop(1 / n, hexA(color, 0.3));
-            grad.addColorStop((n - 1) / n, hexA(color, 0.3));
-          }
-          // The far end always fades to 0 — even on a 1-cell path. The
-          // old `n > 1 ? 0 : 1` kept the last segment at full alpha, so
-          // a drifter one cell from its destination showed a solid bar
-          // instead of a fading ribbon (Sam, Nov 27). Unity's gradient
-          // is 1.0 at the character fading to 0 at the far end whatever
-          // the length; the destination ring (below) still marks the end.
-          grad.addColorStop(1, hexA(color, 0));
-          ctx.strokeStyle = grad;
-          ctx.globalAlpha = ribbonP;
-          ctx.lineWidth = s * 1.1;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          ctx.moveTo(startX, startY);
+          const pts = [{ x: startX, y: startY }];
           for (const step of path) {
-            ctx.lineTo(this.cellCenterX(step.row, step.col), this.cellCenterY(step.row));
+            pts.push({ x: this.cellCenterX(step.row, step.col), y: this.cellCenterY(step.row) });
           }
-          ctx.stroke();
+          const halfW = s * 1.1 / 2;
+          // Per-segment direction and left normal (perpendicular).
+          const segNormal = [];
+          for (let i = 0; i < n; i++) {
+            const dx = pts[i + 1].x - pts[i].x;
+            const dy = pts[i + 1].y - pts[i].y;
+            const len = Math.hypot(dx, dy) || 1;
+            segNormal.push({ x: -dy / len, y: dx / len });
+          }
+          // Offset point for each vertex (miter join): the average
+          // of the adjacent normals, stretched so it sits halfW
+          // from the path. A hex path turns at most 120°, so the
+          // miter is at most 2x halfW — the clamp only guards
+          // against a reversal, which a shortest path never does.
+          const left = [];
+          const right = [];
+          for (let i = 0; i <= n; i++) {
+            let mx;
+            let my;
+            let mLen;
+            if (i === 0) {
+              mx = segNormal[0].x; my = segNormal[0].y; mLen = halfW;
+            } else if (i === n) {
+              mx = segNormal[n - 1].x; my = segNormal[n - 1].y; mLen = halfW;
+            } else {
+              const ax = segNormal[i - 1].x + segNormal[i].x;
+              const ay = segNormal[i - 1].y + segNormal[i].y;
+              const aLen = Math.hypot(ax, ay);
+              if (aLen < 1e-6) {
+                mx = segNormal[i - 1].x; my = segNormal[i - 1].y; mLen = halfW;
+              } else {
+                mx = ax / aLen; my = ay / aLen;
+                const cosHalf = mx * segNormal[i - 1].x + my * segNormal[i - 1].y;
+                mLen = halfW / Math.max(0.5, cosHalf);
+              }
+            }
+            left.push({ x: pts[i].x + mx * mLen, y: pts[i].y + my * mLen });
+            right.push({ x: pts[i].x - mx * mLen, y: pts[i].y - my * mLen });
+          }
+          ctx.globalAlpha = ribbonP;
+          for (let i = 0; i < n; i++) {
+            const grad = ctx.createLinearGradient(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
+            grad.addColorStop(0, hexA(color, ribbonAlpha(i / n, n)));
+            grad.addColorStop(1, hexA(color, ribbonAlpha((i + 1) / n, n)));
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(left[i].x, left[i].y);
+            ctx.lineTo(left[i + 1].x, left[i + 1].y);
+            ctx.lineTo(right[i + 1].x, right[i + 1].y);
+            ctx.lineTo(right[i].x, right[i].y);
+            ctx.closePath();
+            ctx.fill();
+          }
           ctx.globalAlpha = 1;
         }
         path.forEach((step, i) => {

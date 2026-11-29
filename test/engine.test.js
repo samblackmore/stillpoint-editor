@@ -9,7 +9,7 @@ import path from 'node:path';
 import { Nav, ORIENTATION, neighbours } from '../js/nav.js';
 import { T } from '../js/types.js';
 import { Game, MOVE_MS, MOVE_SNAP_MS } from '../js/engine.js';
-import { Renderer, previewOverlayAlpha } from '../js/render.js';
+import { Renderer, previewOverlayAlpha, ribbonAlpha } from '../js/render.js';
 import { parseLevel } from '../js/levels.js';
 import { generateLevel, dailySeed, DEFAULT_CONFIG, PIN_EDGE_SETS } from '../js/generator.js';
 
@@ -1078,4 +1078,48 @@ test('the Ordered Diamonds factory rolls random pin edges', () => {
   assert.ok(level.grid.flat().includes(T.PIN), 'it has pins');
   assert.equal(level.objectives.CollectOrder.length, level.grid.flat().filter((t) => t === T.COLLECTABLE).length,
     'the order covers every diamond');
+});
+
+// ---------- path ribbon alpha (v51) ----------
+
+test('ribbonAlpha follows Unity DrawLine keys by path length', () => {
+  // Unity Character.DrawLine: 1.0 at the character, 0.3 after the
+  // first dot, holding 0.3 until the last dot, then 0 at the far
+  // end. t is the fraction along the path, n the step count.
+  const approx = (a, b) => Math.abs(a - b) < 1e-9;
+  assert.ok(approx(ribbonAlpha(0, 10), 1), '1.0 at the character');
+  assert.ok(approx(ribbonAlpha(0.1, 10), 0.3), '0.3 after the first dot');
+  assert.ok(approx(ribbonAlpha(0.5, 10), 0.3), 'holds 0.3 mid-path');
+  assert.ok(approx(ribbonAlpha(0.9, 10), 0.3), 'still 0.3 at the last dot');
+  assert.ok(approx(ribbonAlpha(1, 10), 0), '0 at the far end');
+  assert.ok(ribbonAlpha(0.05, 10) > 0.3 && ribbonAlpha(0.05, 10) < 1,
+    'drops gradually over the first step, not a hard step');
+  assert.ok(ribbonAlpha(0.95, 10) > 0 && ribbonAlpha(0.95, 10) < 0.3,
+    'fades gradually over the last step');
+  // A 1-cell path is a straight fade (the 0.3 plateau has no room).
+  assert.ok(approx(ribbonAlpha(0, 1), 1), '1-cell: 1.0 at the character');
+  assert.ok(approx(ribbonAlpha(0.5, 1), 0.5), '1-cell: 0.5 halfway');
+  assert.ok(approx(ribbonAlpha(1, 1), 0), '1-cell: 0 at the far end');
+  // Monotonic: the ribbon never gets MORE opaque further out.
+  for (const n of [2, 5, 12]) {
+    let prev = 2;
+    for (let i = 0; i <= 20; i++) {
+      const a = ribbonAlpha(i / 20, n);
+      assert.ok(a <= prev + 1e-9, `alpha never rises (n=${n}, t=${i / 20})`);
+      prev = a;
+    }
+  }
+});
+
+test('the ribbon is filled per segment, not one straight gradient', () => {
+  // Regression test for the U-path bug (Sam, Nov 28): the old code
+  // stroked the whole path once with a createLinearGradient from
+  // the character to the last step, so a bent path read as solid
+  // for the first half and faded for the second. The ribbon must
+  // be built from the path points segment by segment.
+  const src = readFileSync(path.join(ROOT, 'js/render.js'), 'utf8');
+  assert.ok(!src.includes('createLinearGradient(startX, startY, endX, endY)'),
+    'no straight start->end gradient on the ribbon');
+  assert.ok(src.includes('ribbonAlpha(i / n, n)'),
+    'each segment takes the alpha at its own path fraction');
 });
