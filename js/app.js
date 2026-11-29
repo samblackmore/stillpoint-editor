@@ -1,9 +1,10 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-preview / tap-to-commit input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=52';
-import { Renderer } from './render.js?v=52';
-import { parseLevel } from './levels.js?v=52';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=52';
+import { Game } from './engine.js?v=53';
+import { Renderer } from './render.js?v=53';
+import { parseLevel } from './levels.js?v=53';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=53';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=53';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -427,17 +428,17 @@ async function loadFactory(id) {
   if (custom[id]) return { ...custom[id], custom: true };
   if (id === 'default') {
     const settings = await loadConfig();
-    return {
+    const doc = {
       id: 'default', name: 'Default',
       theme: 'The plain generator config.',
-      settings: overrides.default || settings, custom: false,
+      settings, custom: false,
     };
+    return applyFactoryOverride(doc, overrides.default);
   }
   try {
     const res = await fetch(`factories/${encodeURIComponent(id)}.json`);
     const doc = await res.json();
-    if (overrides[id]) doc.settings = overrides[id];
-    return { ...doc, custom: false };
+    return { ...applyFactoryOverride(doc, overrides[id]), custom: false };
   } catch {
     return null;
   }
@@ -471,70 +472,13 @@ async function renderFactorySelect(keepId) {
   if (want && [...sel.options].some((o) => o.value === want)) sel.value = want;
 }
 
-function fillFactoryForm(settings) {
-  const set = (id, v) => { $(id).value = v; };
-  const setRange = (minId, maxId, r) => { set(minId, r.min); set(maxId, r.max); };
-  setRange('fWidthMin', 'fWidthMax', settings.width);
-  setRange('fHeightMin', 'fHeightMax', settings.height);
-  setRange('fSeedsMin', 'fSeedsMax', settings.wallSeedCount);
-  $('fDensity').value = settings.wallDensity;
-  set('fPlayers', settings.playerCount);
-  setRange('fEnemyMin', 'fEnemyMax', settings.enemyCount);
-  setRange('fEndMin', 'fEndMax', settings.endPoints);
-  set('fEndMust', settings.endPoints.mustCollectAtLeast);
-  setRange('fLureMin', 'fLureMax', settings.lures);
-  setRange('fDiamMin', 'fDiamMax', settings.collectables);
-  set('fDiamMust', settings.collectables.mustCollectAtLeast);
-  setRange('fSurvMin', 'fSurvMax', settings.survivalTurnCount);
-  $('fOrder').checked = !!settings.orderObjective;
-  $('fEdgeTop').checked = !!settings.edgeTop;
-  $('fEdgeBottom').checked = !!settings.edgeBottom;
-  $('fEdgeLeft').checked = !!settings.edgeLeft;
-  $('fEdgeRight').checked = !!settings.edgeRight;
-}
-
-function readFactoryForm(base) {
-  const num = (id, fallback) => {
-    const v = parseInt($(id).value, 10);
-    return Number.isFinite(v) ? v : fallback;
-  };
-  const range = (minId, maxId, r) => {
-    const min = num(minId, r.min), max = num(maxId, r.max);
-    return { min: Math.min(min, max), max: Math.max(min, max) };
-  };
-  const items = (minId, maxId, mustId, it) => ({
-    ...range(minId, maxId, it),
-    mustCollectAtLeast: Math.min(num(mustId, it.mustCollectAtLeast || 0), num(maxId, it.max)),
-    canCollectNoMoreThan: it.canCollectNoMoreThan || 0,
-  });
-  const s = { ...base };
-  s.width = range('fWidthMin', 'fWidthMax', base.width);
-  s.height = range('fHeightMin', 'fHeightMax', base.height);
-  s.wallSeedCount = range('fSeedsMin', 'fSeedsMax', base.wallSeedCount);
-  s.wallDensity = $('fDensity').value;
-  s.playerCount = Math.max(1, Math.min(2, num('fPlayers', base.playerCount)));
-  s.enemyCount = range('fEnemyMin', 'fEnemyMax', base.enemyCount);
-  s.endPoints = items('fEndMin', 'fEndMax', 'fEndMust', base.endPoints);
-  s.lures = range('fLureMin', 'fLureMax', base.lures);
-  s.collectables = items('fDiamMin', 'fDiamMax', 'fDiamMust', base.collectables);
-  s.survivalTurnCount = range('fSurvMin', 'fSurvMax', base.survivalTurnCount);
-  s.orderObjective = $('fOrder').checked;
-  s.edgeTop = $('fEdgeTop').checked;
-  s.edgeBottom = $('fEdgeBottom').checked;
-  s.edgeLeft = $('fEdgeLeft').checked;
-  s.edgeRight = $('fEdgeRight').checked;
-  return s;
-}
-
 let editingFactory = null;
 
 function showFactoryInEditor(factory) {
   editingFactory = factory;
-  const settings = { ...DEFAULT_CONFIG, ...factory.settings };
   const edited = !factory.custom && !!readStore(FACTORY_OVERRIDE_KEY)[factory.id];
   $('factoryEditName').innerHTML = `${escapeHtml(factory.name)}${edited ? ' <span class="tag-edited">edited</span>' : ''}`;
-  $('factoryEditTheme').textContent = factory.theme || '';
-  fillFactoryForm(settings);
+  fillFactoryForm(factory);
   $('factoryEditor').hidden = false;
   // The editor lives inside the collapsed "Random level options", so
   // open it — this is also the factories page's ?factory= entry point.
@@ -606,7 +550,10 @@ document.addEventListener('DOMContentLoaded', () => {
   $('randomSeed').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') $('randomBtn').click();
   });
-  // Factory picker + editor (Random card).
+  // Factory picker + editor (Random card). The editor form is built
+  // once from the shared factory-editor module (it covers every
+  // field, so the menu and the Factories page never drift apart).
+  buildFactoryForm($('factoryFormHost'));
   renderFactorySelect();
   $('factorySelect').addEventListener('change', () => {
     try { localStorage.setItem(LAST_FACTORY_KEY, $('factorySelect').value); } catch { /* private mode */ }
@@ -619,18 +566,23 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('factorySaveBtn').addEventListener('click', async () => {
     if (!editingFactory) return;
-    const settings = readFactoryForm({ ...DEFAULT_CONFIG, ...editingFactory.settings });
+    const doc = readFactoryForm(editingFactory);
     if (editingFactory.custom) {
       const custom = readStore(CUSTOM_FACTORY_KEY);
-      custom[editingFactory.id] = { ...editingFactory, settings };
+      custom[doc.id] = { ...doc, custom: true };
       writeStore(CUSTOM_FACTORY_KEY, custom);
     } else {
+      // A shipped factory's override is a full doc now (settings
+      // plus the name/colour/theme), so edits to those stick too.
+      // Old settings-only overrides still read back (see
+      // applyFactoryOverride).
       const overrides = readStore(FACTORY_OVERRIDE_KEY);
-      overrides[editingFactory.id] = settings;
+      const { custom: _custom, ...toStore } = doc;
+      overrides[doc.id] = toStore;
       writeStore(FACTORY_OVERRIDE_KEY, overrides);
     }
-    editingFactory.settings = settings;
-    await renderFactorySelect(editingFactory.id);
+    editingFactory = doc;
+    await renderFactorySelect(doc.id);
     showFactoryInEditor(editingFactory);
     $('factoryEditStatus').textContent = 'Saved — generating from this factory now uses your settings.';
   });
@@ -640,14 +592,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!name || !name.trim()) return;
     const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'factory';
     const id = `custom-${slug}-${Date.now().toString(36)}`;
-    const doc = {
-      id, name: name.trim(), chapter: '', theme: `Based on ${editingFactory.name}.`,
-      color: editingFactory.color || '#5F869F', sourceLevels: [],
-      generatable: true,
-      settings: readFactoryForm({ ...DEFAULT_CONFIG, ...editingFactory.settings }),
-    };
+    const doc = readFactoryForm(editingFactory);
+    doc.id = id;
+    doc.name = name.trim();
+    doc.sourceLevels = [];
     const custom = readStore(CUSTOM_FACTORY_KEY);
-    custom[id] = doc;
+    custom[id] = { ...doc, custom: true };
     writeStore(CUSTOM_FACTORY_KEY, custom);
     await renderFactorySelect(id);
     showFactoryInEditor({ ...doc, custom: true });
@@ -673,7 +623,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('factoryDownloadBtn').addEventListener('click', () => {
     if (!editingFactory) return;
-    const doc = { ...editingFactory, settings: readFactoryForm({ ...DEFAULT_CONFIG, ...editingFactory.settings }) };
+    const doc = readFactoryForm(editingFactory);
     delete doc.custom;
     const blob = new Blob([JSON.stringify(doc, null, 1) + '\n'], { type: 'application/json' });
     const a = document.createElement('a');

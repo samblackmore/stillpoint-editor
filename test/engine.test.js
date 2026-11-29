@@ -11,7 +11,7 @@ import { T } from '../js/types.js';
 import { Game, MOVE_MS, MOVE_SNAP_MS } from '../js/engine.js';
 import { Renderer, previewOverlayAlpha, ribbonAlpha } from '../js/render.js';
 import { parseLevel } from '../js/levels.js';
-import { generateLevel, dailySeed, DEFAULT_CONFIG, PIN_EDGE_SETS } from '../js/generator.js';
+import { generateLevel, dailySeed, DEFAULT_CONFIG, PIN_EDGE_SETS, pinEdgesFor } from '../js/generator.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url)) + '/..';
 
@@ -1126,4 +1126,50 @@ test('the ribbon is filled per segment, not one straight gradient', () => {
     'no straight start->end gradient on the ribbon');
   assert.ok(src.includes('ribbonAlpha(i / n, n)'),
     'each segment takes the alpha at its own path fraction');
+});
+
+test('pinEdges fixed sets pin the safe zone to exactly those edges', () => {
+  // The factory editor offers each set as a radio button (Sam,
+  // Nov 28): one side, two opposite sides, or all four. A fixed
+  // value pins the safe zone to exactly those edges every time.
+  const cases = {
+    top: ['top'],
+    left: ['left'],
+    right: ['right'],
+    'left+right': ['left', 'right'],
+    'top+bottom': ['top', 'bottom'],
+    all: ['top', 'bottom', 'left', 'right'],
+  };
+  for (const [value, want] of Object.entries(cases)) {
+    assert.deepEqual(pinEdgesFor(value), want, `pinEdgesFor(${value})`);
+    const cfg = { ...DEFAULT_CONFIG, pinEdges: value };
+    for (let i = 0; i < 5; i++) {
+      const { level } = generateLevel(`pin-fixed-${value}-${i}`, cfg);
+      assert.ok(level, `a ${value} level generates`);
+      const h = level.grid.length;
+      const w = level.grid[0].length;
+      // A corner pin sits on two edges at once, so the check is per
+      // pin: every pin must sit on at least one of the wanted edges,
+      // and every wanted edge must carry at least one pin.
+      const seen = new Set();
+      for (let r = 0; r < h; r++) {
+        for (let c = 0; c < w; c++) {
+          if (level.grid[r][c] !== T.PIN) continue;
+          const on = [];
+          if (r === 0) on.push('bottom');
+          if (r === h - 1) on.push('top');
+          if (c === 0) on.push('left');
+          if (c === w - 1) on.push('right');
+          assert.ok(on.some((e) => want.includes(e)),
+            `${value}: pin at ${r},${c} is on ${on} — none of them wanted`);
+          on.forEach((e) => seen.add(e));
+        }
+      }
+      for (const edge of want) {
+        assert.ok(seen.has(edge), `${value}: no pin on the ${edge} edge`);
+      }
+    }
+  }
+  assert.equal(pinEdgesFor('random'), null, 'random has no fixed set');
+  assert.deepEqual(pinEdgesFor('nonsense'), ['bottom'], 'unknown values fall back to bottom');
 });

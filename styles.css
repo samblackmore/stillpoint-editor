@@ -234,8 +234,13 @@ main {
 .factory-form .field { font-size: 13px; }
 .factory-form .field > label { display: block; color: var(--muted); margin-bottom: 3px; }
 .factory-form .field input[type="number"] { width: 56px; }
+.factory-form .field input[type="text"] { width: 100%; max-width: 260px; }
+.factory-form .field input[type="color"] { width: 44px; height: 28px; padding: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+.factory-form h4 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .factory-form .field .range { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .factory-form .field .range label { color: rgba(255, 255, 255, 0.85); }
+.factory-form .radio-group-label { display: block; width: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-top: 4px; }
+.factory-form .radio-group-label:first-child { margin-top: 0; }
 
 /* Factories page: one card per factory, with icon chips for what it
    contains. The grid is wider than the menu (1080px) so the cards
@@ -280,6 +285,25 @@ main {
 .factory-card h3 a { color: var(--ink); text-decoration: none; }
 .factory-card h3 a:hover { color: var(--accent-dark); }
 
+/* The pencil on each card — a small round button at the end of the
+   card title. */
+.icon-btn {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.icon-btn:hover { color: var(--ink); border-color: var(--accent-dark); }
+
 .factory-color {
   width: 12px;
   height: 12px;
@@ -311,6 +335,17 @@ main {
 .factory-actions .btn { padding: 6px 14px; font-size: 13px; }
 
 .factory-note { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* The editor panel on the Factories page — a card below the lists,
+   same form as the menu editor. */
+#factoryEditorPanel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-top: 28px;
+}
+#factoryEditorPanel h3 { margin: 0 0 2px; font-size: 17px; }
 
 /* Small badges on factory cards (the menu editor has its own scoped
    .tag-edited rule; these are the shared ones). */

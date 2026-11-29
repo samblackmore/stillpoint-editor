@@ -1,14 +1,22 @@
 // Factories page — a card per generator factory, with icon chips for
-// what it contains. Data comes from factories/index.json + one JSON per
-// factory; saved edits and custom factories come from the same
-// localStorage keys the menu's factory editor uses.
+// what it contains, a pencil on each card to edit it, and a "+ New
+// factory" button to add one. Data comes from factories/index.json +
+// one JSON per factory; saved edits and custom factories come from
+// the same localStorage keys the menu's factory editor uses. The
+// editor panel uses the shared factory-editor module, so it covers
+// every field (Sam, Nov 28).
+import {
+  buildFactoryForm, fillFactoryForm, readFactoryForm,
+  applyFactoryOverride, newFactoryDoc,
+} from './factory-editor.js?v=53';
+
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
 
 const $ = (id) => document.getElementById(id);
 
 function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+  return String(s ?? '').replace(/[&<>\"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
   }[c]));
 }
@@ -16,6 +24,10 @@ function escapeHtml(s) {
 function readStore(key) {
   try { return JSON.parse(localStorage.getItem(key) || '{}'); }
   catch { return {}; }
+}
+
+function writeStore(key, obj) {
+  try { localStorage.setItem(key, JSON.stringify(obj)); } catch { /* private mode */ }
 }
 
 // (The header is always player yellow now — the white/yellow
@@ -37,6 +49,8 @@ const ICONS = {
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
   edge: () =>
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
+  pencil: () =>
+    `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11.5 1.8a1.8 1.8 0 0 1 2.7 2.7L4.9 13.8l-3.4.7.7-3.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
 };
 
 // A min–max range: equal ends show as ×N ("×1"), different ends as "1–3".
@@ -80,6 +94,9 @@ function chipsFor(s) {
   if (s.edgeTop || s.edgeBottom || s.edgeLeft || s.edgeRight) {
     chip(ICONS.edge(), 'edge border', 'The board is ringed with edge cells');
   }
+  if (s.pinEdges && s.pinEdges !== 'bottom') {
+    chip(ICONS.edge(), `pins: ${s.pinEdges}`, `Pin edges: ${s.pinEdges}`);
+  }
   return chips.join('');
 }
 
@@ -93,14 +110,16 @@ function cardHtml(factory, { edited = false, custom = false } = {}) {
     ? `<p class="factory-note">${escapeHtml((factory.gaps && factory.gaps[0]) || 'Not generatable.')}</p>`
     : `<div class="factory-actions"><a class="btn primary" href="index.html?random&amp;factory=${encodeURIComponent(factory.id)}">Generate →</a></div>`;
   return `<article class="factory-card">
-    <h3><span class="factory-color" style="--fc:${escapeHtml(factory.color || '#5F869F')}"></span><a href="index.html?factory=${encodeURIComponent(factory.id)}">${escapeHtml(factory.name)}</a>${badges.join('')}</h3>
+    <h3><span class="factory-color" style="--fc:${escapeHtml(factory.color || '#5F869F')}"></span><a href="index.html?factory=${encodeURIComponent(factory.id)}">${escapeHtml(factory.name)}</a>${badges.join('')}<button class="icon-btn pencil-btn" type="button" data-edit="${encodeURIComponent(factory.id)}" data-custom="${custom ? '1' : ''}" aria-label="Edit ${escapeHtml(factory.name)}" title="Edit factory">${ICONS.pencil()}</button></h3>
     <p class="factory-theme">${escapeHtml(factory.theme || '')}</p>
     <div class="factory-chips">${chipsFor(s)}</div>
     ${actions}
   </article>`;
 }
 
-async function load() {
+// ---- Loading ----
+
+async function loadFactories() {
   let index = { factories: [] };
   try {
     index = await fetch('factories/index.json').then((r) => r.json());
@@ -112,21 +131,145 @@ async function load() {
   for (const entry of index.factories) {
     try {
       const doc = await fetch(`factories/${encodeURIComponent(entry.id)}.json`).then((r) => r.json());
-      if (overrides[doc.id]) doc.settings = overrides[doc.id];
-      docs.push({ doc, edited: !!overrides[doc.id] });
+      docs.push({ doc: applyFactoryOverride(doc, overrides[doc.id]), edited: !!overrides[doc.id] });
     } catch { /* skip a missing factory file */ }
   }
+  return { docs, custom: Object.values(custom) };
+}
+
+async function render() {
+  const { docs, custom } = await loadFactories();
   const story = docs.filter(({ doc }) => !doc.id.startsWith('ai-'));
   $('storyGrid').innerHTML = story.map(({ doc, edited }) => cardHtml(doc, { edited })).join('');
-
-  const customs = Object.values(custom);
-  if (customs.length) {
+  if (custom.length) {
     $('customSection').hidden = false;
     $('customEmpty').hidden = true;
-    $('customGrid').innerHTML = customs
+    $('customGrid').innerHTML = custom
       .map((doc) => cardHtml(doc, { custom: true }))
       .join('');
+  } else {
+    $('customSection').hidden = true;
+    $('customEmpty').hidden = false;
   }
 }
 
-load();
+// ---- Editor ----
+
+let editingFactory = null;
+
+function showEditor(factory) {
+  editingFactory = factory;
+  const edited = !factory.custom && !!readStore(FACTORY_OVERRIDE_KEY)[factory.id];
+  $('factoryEditName').innerHTML = `${escapeHtml(factory.name)}${edited ? ' <span class="tag-edited">edited</span>' : ''}`;
+  fillFactoryForm(factory);
+  $('factoryEditorPanel').hidden = false;
+  $('factoryResetBtn').textContent = factory.custom ? 'Delete factory' : 'Reset to shipped';
+  $('factoryEditStatus').textContent = '';
+  $('factoryEditorPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function saveEditing() {
+  if (!editingFactory) return null;
+  const doc = readFactoryForm(editingFactory);
+  if (editingFactory.custom) {
+    const custom = readStore(CUSTOM_FACTORY_KEY);
+    custom[doc.id] = { ...doc, custom: true };
+    writeStore(CUSTOM_FACTORY_KEY, custom);
+  } else {
+    const overrides = readStore(FACTORY_OVERRIDE_KEY);
+    const { custom: _custom, ...toStore } = doc;
+    overrides[doc.id] = toStore;
+    writeStore(FACTORY_OVERRIDE_KEY, overrides);
+  }
+  editingFactory = doc;
+  return doc;
+}
+
+async function findFactory(id) {
+  const { docs, custom } = await loadFactories();
+  const found = docs.find(({ doc }) => doc.id === id);
+  if (found) return { ...found.doc, custom: false };
+  const c = custom.find((doc) => doc.id === id);
+  if (c) return { ...c, custom: true };
+  return null;
+}
+
+// The pencil on a card (event delegation — the cards are rendered
+// as HTML). data-custom tells us whether it lives in the custom
+// store or is a shipped factory with an override.
+document.addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-edit]');
+  if (!btn) return;
+  const id = decodeURIComponent(btn.dataset.edit);
+  const factory = await findFactory(id);
+  if (!factory) return;
+  factory.custom = btn.dataset.custom === '1';
+  showEditor(factory);
+});
+
+$('addFactoryBtn').addEventListener('click', () => {
+  showEditor({ ...newFactoryDoc(), custom: true });
+});
+
+$('factorySaveBtn').addEventListener('click', async () => {
+  const doc = saveEditing();
+  if (!doc) return;
+  await render();
+  showEditor(editingFactory);
+  $('factoryEditStatus').textContent = 'Saved — generating from this factory now uses your settings.';
+});
+
+$('factoryGenerateBtn').addEventListener('click', () => {
+  const doc = saveEditing();
+  if (!doc) return;
+  location.href = `index.html?random&factory=${encodeURIComponent(doc.id)}`;
+});
+
+$('factoryResetBtn').addEventListener('click', async () => {
+  if (!editingFactory) return;
+  if (editingFactory.custom) {
+    if (!confirm(`Delete the custom factory "${editingFactory.name}"?`)) return;
+    const custom = readStore(CUSTOM_FACTORY_KEY);
+    delete custom[editingFactory.id];
+    writeStore(CUSTOM_FACTORY_KEY, custom);
+    $('factoryEditorPanel').hidden = true;
+    editingFactory = null;
+    await render();
+    return;
+  }
+  const overrides = readStore(FACTORY_OVERRIDE_KEY);
+  delete overrides[editingFactory.id];
+  writeStore(FACTORY_OVERRIDE_KEY, overrides);
+  const factory = await findFactory(editingFactory.id);
+  await render();
+  if (factory) {
+    showEditor(factory);
+    $('factoryEditStatus').textContent = 'Reset — back to the shipped settings.';
+  } else {
+    $('factoryEditorPanel').hidden = true;
+    editingFactory = null;
+  }
+});
+
+$('factoryDownloadBtn').addEventListener('click', () => {
+  if (!editingFactory) return;
+  const doc = readFactoryForm(editingFactory);
+  delete doc.custom;
+  const blob = new Blob([JSON.stringify(doc, null, 1) + '\n'], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${editingFactory.id}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  $('factoryEditStatus').textContent = 'Downloaded — commit the file to factories/ to ship it.';
+});
+
+$('factoryCloseBtn').addEventListener('click', () => {
+  $('factoryEditorPanel').hidden = true;
+  editingFactory = null;
+});
+
+// The editor form is built once from the shared factory-editor
+// module (it covers every field).
+buildFactoryForm($('factoryFormHost'));
+render();
