@@ -1,9 +1,9 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-preview / tap-to-commit input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=47';
-import { Renderer } from './render.js?v=47';
-import { parseLevel } from './levels.js?v=47';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=47';
+import { Game } from './engine.js?v=48';
+import { Renderer } from './render.js?v=48';
+import { parseLevel } from './levels.js?v=48';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=48';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -171,7 +171,7 @@ function updateHUD() {
   const objs = game.objectiveList();
   if (objs.length === 0) {
     const li = document.createElement('li');
-    li.textContent = 'Guide the piggy to its goal.';
+    li.textContent = 'Guide the Drifter to its goal.';
     list.appendChild(li);
   }
   for (const o of objs) {

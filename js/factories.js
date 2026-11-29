@@ -129,9 +129,7 @@ async function load() {
     } catch { /* skip a missing factory file */ }
   }
   const story = docs.filter(({ doc }) => !doc.id.startsWith('ai-'));
-  const ai = docs.filter(({ doc }) => doc.id.startsWith('ai-'));
   $('storyGrid').innerHTML = story.map(({ doc, edited }) => cardHtml(doc, { edited })).join('');
-  $('aiGrid').innerHTML = ai.map(({ doc, edited }) => cardHtml(doc, { edited })).join('');
 
   const customs = Object.values(custom);
   if (customs.length) {

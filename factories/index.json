@@ -74,31 +74,6 @@
    "id": "stage-11-the-end",
    "name": "Stage 11 \u2014 The End",
    "file": "factories/stage-11-the-end.json"
-  },
-  {
-   "id": "ai-1-first-steps",
-   "name": "AI 1 \u2014 First Steps",
-   "file": "factories/ai-1-first-steps.json"
-  },
-  {
-   "id": "ai-2-bottleneck",
-   "name": "AI 2 \u2014 Bottleneck",
-   "file": "factories/ai-2-bottleneck.json"
-  },
-  {
-   "id": "ai-3-diamond-harvest",
-   "name": "AI 3 \u2014 Diamond Harvest",
-   "file": "factories/ai-3-diamond-harvest.json"
-  },
-  {
-   "id": "ai-4-maze",
-   "name": "AI 4 \u2014 The Maze",
-   "file": "factories/ai-4-maze.json"
-  },
-  {
-   "id": "ai-5-architect",
-   "name": "AI 5 \u2014 Architect",
-   "file": "factories/ai-5-architect.json"
   }
  ]
 }

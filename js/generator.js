@@ -7,9 +7,9 @@
 // around the seeds. Everything else is placed by rejection sampling with
 // minimum-separation rules (LayoutCells), retrying the whole level up to
 // 100 times when a placement fails.
-import { T } from './types.js?v=47';
-import { RNG } from './rng.js?v=47';
-import { Nav, ORIENTATION } from './nav.js?v=47';
+import { T } from './types.js?v=48';
+import { RNG } from './rng.js?v=48';
+import { Nav, ORIENTATION } from './nav.js?v=48';
 
 const DENSITY = { VerySparse: 1.5, Sparse: 1.3, Normal: 1, Dense: 0.75 };
 
@@ -170,17 +170,17 @@ function tryGenerate(rng, cfg, color) {
     // else (Sam, Nov 28) — no edge cells anywhere. Unity's five
     // survival-only levels are ringed with edge cells, but the
     // ObjectivesBox flips a level's pins into enemy pins while a
-    // survival timer runs — a red pin that catches the piggy, turning
+    // survival timer runs — a red pin that catches the drifter, turning
     // safe once the required turn count is reached — and Sam wants just
     // the pins. The bottom row (JSON row 0) is enemy pins; the rest of
-    // the board is open. The piggy beelines for the pins and the player
+    // the board is open. The drifter beelines for the pins and the player
     // walls it off to survive N turns, then walks it onto a (now safe)
     // pin.
     for (let x = 0; x < layout.width; x++) {
       layout.cells[0][x] = T.ENEMY_PIN;
     }
   } else {
-    // Pins: the bottom row (JSON row 0) is the piggy's destination — in
+    // Pins: the bottom row (JSON row 0) is the drifter's destination — in
     // the hand-made levels it's a full row of pin rings along the bottom
     // edge of the screen, and ReachEdge ("reach safe zone") is the
     // ending on 207 of 231 of them. Placed after the walls and the edge
@@ -198,7 +198,7 @@ function tryGenerate(rng, cfg, color) {
   const ok =
     layout.layoutCells(T.PLAYER, () => layout.randomInnerBox(), cfg.playerCount, {
       mustBePlacedOnEmpty: false,
-      // In survival mode the piggy starts next to the ring — that IS the
+      // In survival mode the drifter starts next to the ring — that IS the
       // game (wall it off or it walks into the void) — so no separation
       // from the edge there. Any separation is unsatisfiable on a small
       // ringed board anyway (every interior cell is 1 from the ring).
@@ -236,12 +236,17 @@ function tryGenerate(rng, cfg, color) {
       separation: { [T.PLAYER]: 3 },
     }) &&
     layout.layoutCells(T.COLLECTABLE, () => layout.randomBox(), rv(rng, cfg.collectables), {
-      separation: { [T.EDGE]: 2, [T.COLLECTABLE]: 2 },
+      // A diamond next to a lure can't be picked up without the Drifter
+      // dying (Sam, Nov 28): the drifter routes to the lure, so a diamond
+      // on the lure's doorstep is a trap, not a pickup. Keep diamonds a
+      // full cell away from lures (flood distance, so a wall between
+      // them still counts as clear).
+      separation: { [T.EDGE]: 2, [T.COLLECTABLE]: 2, [T.LURE]: 1 },
     });
   if (!ok) return null;
 
   // Every player must be able to reach the level's destination at the
-  // start, and every collectable item must be reachable too — a piggy
+  // start, and every collectable item must be reachable too — a drifter
   // with no path is lost on the first turn, and a sealed-off endpoint
   // or diamond can never be collected. Walls are scattered at random,
   // so a player can end up walled into a pocket (Caverns seed
@@ -267,6 +272,15 @@ function tryGenerate(rng, cfg, color) {
     for (let c = 0; c < layout.width; c++) {
       const t = layout.cells[r][c];
       if ((t === T.ENDPOINT || t === T.COLLECTABLE) && !reachable.has(`${r},${c}`)) return null;
+      // No diamond in either top corner (Sam, Nov 28): the hex-neighbour
+      // parity leaves one top corner effectively cut off — the top-right
+      // is reachable here but the top-left is not, and removing the top
+      // row flips which one — so a diamond up there is uncollectible
+      // even on a purely empty board. Both corners are excluded (the
+      // bottom row is pins, so only the top two can hold a diamond).
+      // Endpoints and lures are targets, so the Drifter routes to them
+      // and can reach a corner; only diamonds are stranded there.
+      if (t === T.COLLECTABLE && r === layout.height - 1 && (c === 0 || c === layout.width - 1)) return null;
     }
   }
 
@@ -299,7 +313,7 @@ function tryGenerate(rng, cfg, color) {
   // ReachEdge ("reach safe zone") is the ending whenever the level has
   // pins — which is everywhere, including survival mode now that its
   // bottom row is enemy pins (they turn safe once the survival turns
-  // are done, and the piggy walks onto one to finish). It sits
+  // are done, and the drifter walks onto one to finish). It sits
   // alongside the collect objectives on 207 of 231 hand-made levels:
   // you collect the things, then pin.
   return {

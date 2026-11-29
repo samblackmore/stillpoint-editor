@@ -9,8 +9,9 @@ from, instead of a fixed level list.
 
 ## Layout
 
-- `index.json` — the factories in campaign order: 15 story chapters, then
-  the 5 AI chapters.
+- `index.json` — the factories in campaign order: 11 story chapters and
+  4 survival chapters. (The 5 AI chapters were removed Nov 28, 2026 —
+  the AI campaign is retired in Unity too.)
 - `<id>.json` — one factory per chapter:
   `id`, `name`, `chapter` (inspector name), `theme`, `color` (curated
   chapter colour), `sourceLevels` (the hand-made levels it was measured

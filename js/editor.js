@@ -1,17 +1,17 @@
 // Level editor: paint cells on a hex grid, set objectives, export the same
 // JSON format the game (and Unity) loads. Playtest runs the draft in the
 // game via localStorage.
-import { T } from './types.js?v=47';
-import { Game } from './engine.js?v=47';
-import { Renderer } from './render.js?v=47';
-import { parseLevel, serializeLevel } from './levels.js?v=47';
+import { T } from './types.js?v=48';
+import { Game } from './engine.js?v=48';
+import { Renderer } from './render.js?v=48';
+import { parseLevel, serializeLevel } from './levels.js?v=48';
 
 const $ = (id) => document.getElementById(id);
 
 const TOOLS = [
   { type: T.EMPTY, label: 'Empty', swatch: '#fffdf6' },
   { type: T.WALL, label: 'Wall', swatch: '#3d405b' },
-  { type: T.PLAYER, label: 'Piggy (player)', swatch: '#e5989b' },
+  { type: T.PLAYER, label: 'Drifter (player)', swatch: '#e5989b' },
   { type: T.ENEMY, label: 'Enemy', swatch: '#6d6875' },
   // Bomb enemy and Digger are disabled for now (Sam, Nov 27 — neither
   // mechanic was ever settled in Unity), so they have no tool here.

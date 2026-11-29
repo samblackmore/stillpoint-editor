@@ -48,7 +48,7 @@ function normalizeObjectives(o) {
   // carries none (the tutorial levels: tut_0_0, tut_edge_*, tut_end_*,
   // level2). Without it the game is won vacuously after one turn, because
   // "all objectives complete" is true of an empty list — in Unity and here
-  // (LINQ All / Array.every on []). Default those levels to pin-every-piggy.
+  // (LINQ All / Array.every on []). Default those levels to pin-every-drifter.
   const hasAny =
     normalized.ReachEdge ||
     normalized.ReachOldTimer ||

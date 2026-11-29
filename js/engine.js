@@ -18,8 +18,8 @@
 //     a player ending a turn next to one dies.
 //   - No flood spreading when a character has no path; it simply stays put.
 //   - No fog: the whole board is visible.
-import { T, RULES, ITEM_TYPES, STATIC_ITEM_TYPES, CHARACTER_KINDS } from './types.js?v=47';
-import { Nav, ORIENTATION } from './nav.js?v=47';
+import { T, RULES, ITEM_TYPES, STATIC_ITEM_TYPES, CHARACTER_KINDS } from './types.js?v=48';
+import { Nav, ORIENTATION } from './nav.js?v=48';
 
 // Unity turn animation (UnitController + Character.AnimateMove): the
 // first character starts at once (MoveDelayInitial 0), each next
@@ -31,7 +31,7 @@ export const MOVE_STAGGER_MS = 300;
 // Snap: easeOutExpo reaches 98% of the way at ~0.56s of the 1s slide,
 // so the character is visually at its destination long before the
 // slide's full second is up — but the input lock waited for the whole
-// slide, so the controls felt dead for ~half a second after the piggy
+// slide, so the controls felt dead for ~half a second after the drifter
 // had arrived (Sam, Nov 27: "jump the player to destination when
 // they're 98% there"). A slide counts as done when easeOutExpo hits
 // 0.98: 1 - 2^(-10t) = 0.98 → t ≈ 0.564. The knob is MOVE_SNAP.
@@ -419,7 +419,7 @@ export class Game {
   // Survival: once the required turn count is reached, the enemy pins
   // along the bottom turn into safe pins (Unity: ObjectivesBox flips
   // them when turnsRemaining hits 0, via NoLongerEnemyPin + BecomePin).
-  // Runs after the turn's moves resolve, so a piggy that steps on one
+  // Runs after the turn's moves resolve, so a drifter that steps on one
   // on the very turn the timer completes is still caught — the safe
   // pins are usable from the next turn on. The terrain is snapshotted,
   // so undo restores the enemy pins.
@@ -519,7 +519,7 @@ export class Game {
       if (terrain === T.ENEMY_PIN) {
         // Unity: a player finishing on an enemy pin is Caught (a red
         // hex, not a safe one). The port kills them outright, like the
-        // edge — a caught piggy can't survive the turn count or reach
+        // edge — a caught drifter can't survive the turn count or reach
         // a safe pin, so the level is lost.
         mover.alive = false;
         mover.killedBy = 'enemypin';
@@ -690,15 +690,15 @@ export class Game {
       const dead = this.players().find((p) => !p.alive);
       this.loseReason = dead
         ? dead.killedBy === 'edge'
-          ? 'The piggy wandered off the edge'
+          ? 'The Drifter wandered off the edge'
           : dead.killedBy === 'bomb'
-            ? 'The piggy was caught by a bomb'
+            ? 'The Drifter was caught by a bomb'
             : dead.killedBy === 'lure'
-              ? 'The piggy fell for the lure'
+              ? 'The Drifter fell for the lure'
               : dead.killedBy === 'enemypin'
-                ? 'The piggy was caught on an enemy pin'
-                : 'The piggy was caught'
-        : 'The piggy has nowhere left to go';
+                ? 'The Drifter was caught on an enemy pin'
+                : 'The Drifter was caught'
+        : 'The Drifter has nowhere left to go';
     }
   }
 }

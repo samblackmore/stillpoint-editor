@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { Nav, ORIENTATION } from '../js/nav.js';
+import { Nav, ORIENTATION, neighbours } from '../js/nav.js';
 import { T } from '../js/types.js';
 import { Game, MOVE_MS, MOVE_SNAP_MS } from '../js/engine.js';
 import { Renderer, previewOverlayAlpha } from '../js/render.js';
@@ -134,7 +135,7 @@ test('generated levels always load and have a player', () => {
 test('generated levels have a pin row and a reach-the-safe-zone ending', () => {
   // Every hand-made level ends on a row of pin rings along the bottom
   // edge (JSON row 0), with ReachEdge sitting alongside the collect
-  // objectives — generated levels were missing both, so the piggy had
+  // objectives — generated levels were missing both, so the drifter had
   // nowhere to pin and the level just ended on the last collect.
   for (let i = 0; i < 20; i++) {
     const { level } = generateLevel(`pins-${i}`);
@@ -148,7 +149,7 @@ test('generated survival levels have enemy pins at the bottom and no edge', () =
   // with edge cells — but the ObjectivesBox flips a level's pins into
   // enemy pins while a survival timer runs, and Sam (Nov 28) wants the
   // survival factories to use that: enemy pins along the bottom edge
-  // only, and no edge cells anywhere. The piggy beelines for the pins
+  // only, and no edge cells anywhere. The drifter beelines for the pins
   // and the player walls it off to survive N turns, then walks it onto
   // a (now safe) pin — so survival levels end by reaching the safe zone.
   const cfg = {
@@ -276,7 +277,7 @@ test('levels with no objectives default to reach-the-safe-zone', () => {
 test('tutorial: first steps is won by walking to the pin', () => {
   const game = new Game().loadLevel(parseLevel(TUT_0_0));
   // Step-forward is disabled in this tutorial level, so every turn places
-  // a wall somewhere harmless while the piggy walks to the pin.
+  // a wall somewhere harmless while the drifter walks to the pin.
   let guard = 0;
   while (game.status === 'playing' && guard++ < 10) {
     const player = game.players()[0];
@@ -303,7 +304,7 @@ test('tutorial: build sparingly needs exactly three walls and a pin', () => {
 
 test('tutorial: collect the diamond, then pin', () => {
   // tut_0_0_B appears unwinnable under the ported rules (and, by the same
-  // rules, in Unity): the piggy reaches a pin in two turns no matter what
+  // rules, in Unity): the drifter reaches a pin in two turns no matter what
   // wall is placed first, and the diamond sits south of it, off every
   // shortest path to a pin. Kept as an inline fixture until the rule
   // behind it is understood.
@@ -364,7 +365,7 @@ test('no-animation turns jump with no move plan', () => {
 });
 
 test('turnEvents records an endpoint pickup, then a pin finish', () => {
-  // 3x3: pin row at the bottom, an endpoint one cell above the piggy.
+  // 3x3: pin row at the bottom, an endpoint one cell above the drifter.
   const game = new Game().loadLevel(parseLevel({
     grid: ['18 18 18', '0 5 0', '0 3 0'],
     objectives: {},
@@ -384,7 +385,7 @@ test('the flag loop stops at a waypoint', () => {
     grid: ['18 18 18', '0 5 0', '0 3 0'],
     objectives: {},
   }));
-  // One turn: the piggy collects the endpoint and the flag stops there,
+  // One turn: the drifter collects the endpoint and the flag stops there,
   // before walking on to the pin.
   assert.equal(runFlag(game), 1);
   assert.equal(game.status, 'playing');
@@ -400,7 +401,7 @@ test('the flag loop stops at a pin and wins', () => {
 
 test('the flag works where step-forward is disabled', () => {
   // tut_0_0 disables the step button, but Unity's flag calls
-  // CommitTurn directly — the piggy walks to the pin in 4 turns and
+  // CommitTurn directly — the drifter walks to the pin in 4 turns and
   // wins, instead of the flag spinning 100 turns doing nothing.
   const game = new Game().loadLevel(parseLevel(TUT_0_0));
   assert.equal(game.stepForward({ animate: false }), false);
@@ -474,12 +475,12 @@ test('flood distance detours around walls (not as the crow flies)', () => {
 // ---------- slide snap (v36) ----------
 
 test('input comes back when the slide snaps at 98%, not at the full second', () => {
-  // 3x3: pin row at the bottom, an endpoint one cell above the piggy.
+  // 3x3: pin row at the bottom, an endpoint one cell above the drifter.
   const game = new Game().loadLevel(parseLevel({
     grid: ['18 18 18', '0 5 0', '0 3 0'],
     objectives: {},
   }));
-  game.stepForward(); // animated: the piggy slides onto the endpoint
+  game.stepForward(); // animated: the drifter slides onto the endpoint
   const t0 = game.movePlanAt;
   assert.equal(game.movePlan.length, 1);
   assert.equal(game.movesAnimating(t0 + MOVE_SNAP_MS - 1), true);
@@ -514,9 +515,9 @@ test('a sliding character snaps exactly onto its destination at 98%', () => {
 // ---------- pin routing (v36) ----------
 
 test('a player does not route to a lure along the pin row', () => {
-  // 5x4: pin row along the bottom; the only route from the piggy (2,4)
+  // 5x4: pin row along the bottom; the only route from the drifter (2,4)
   // to the lure (3,0) runs along the pin row — Unity's Search blocks
-  // pin-to-pin steps, so the piggy must not take it.
+  // pin-to-pin steps, so the drifter must not take it.
   const game = new Game().loadLevel(parseLevel({
     grid: ['18 18 18 18 18', '0 1 1 1 0', '0 0 0 1 3', '6 0 0 1 0'],
     objectives: {},
@@ -540,16 +541,16 @@ test('the path point stays drawn until the character reaches it', () => {
   }));
   renderer.layout(game, 390, 700);
   const ch = game.players()[0];
-  // Before the step the path runs to the endpoint only — the piggy
+  // Before the step the path runs to the endpoint only — the drifter
   // re-paths to the pin after collecting it.
   assert.deepEqual(renderer.drawPathFor(game, ch, Date.now()).map((s) => [s.row, s.col]), [[1, 1]]);
-  game.stepForward(); // animated: the piggy slides onto the endpoint
+  game.stepForward(); // animated: the drifter slides onto the endpoint
   const t0 = game.movePlanAt;
   // The engine consumed the endpoint point and re-pathed to the pin,
   // but while the slide runs the drawn path still starts with it.
   assert.deepEqual(ch.path.map((s) => [s.row, s.col]), [[0, 1]]);
   assert.deepEqual(renderer.drawPathFor(game, ch, t0 + 300).map((s) => [s.row, s.col]), [[1, 1], [0, 1]]);
-  // Once the slide snaps, the point is gone — the piggy has arrived.
+  // Once the slide snaps, the point is gone — the drifter has arrived.
   assert.deepEqual(renderer.drawPathFor(game, ch, t0 + MOVE_SNAP_MS).map((s) => [s.row, s.col]), [[0, 1]]);
 });
 
@@ -558,7 +559,7 @@ test('the path point stays drawn until the character reaches it', () => {
 test('the edge objective reads like Unity: reach the safe zone', () => {
   // Unity's ObjectivesBox text for ReachEdge is "reach safe zone" —
   // the pins are the safe zone, and the win screen calls the players
-  // "Drifters safe". Not "pin every piggy".
+  // "Drifters safe". Not "pin every drifter".
   const game = new Game().loadLevel(parseLevel({
     grid: ['18 18 18', '0 5 0', '0 3 0'],
     objectives: {},
@@ -705,7 +706,7 @@ test('a bare ?random puts the rolled seed in the URL', () => {
 // ---------- diamond sparkle + safe/caught indicators (v43) ----------
 
 test('a diamond pickup sparks when the slide lands, not at the turn start', () => {
-  // 3x3: pin row, a diamond one cell above the piggy.
+  // 3x3: pin row, a diamond one cell above the drifter.
   const game = new Game().loadLevel(parseLevel({
     grid: ['18 18 18', '0 13 0', '0 3 0'],
     objectives: {},
@@ -764,9 +765,9 @@ test('the renderer draws sparkles and safe/caught hexes, and game text is not se
 // ---------- ordered collect (v44) ----------
 
 test('ordered collect: diamonds in order complete the objective', () => {
-  // 3-wide: two diamonds stacked above the piggy, pins on top.
+  // 3-wide: two diamonds stacked above the drifter, pins on top.
   // CollectOrder [1, 0] means the lower diamond (row-major order 1)
-  // is first — the piggy meets it first on its way up.
+  // is first — the drifter meets it first on its way up.
   const game = new Game().loadLevel(parseLevel({
     grid: ['18 18 18', '0 13 0', '0 13 0', '0 3 0'],
     objectives: { ReachEdge: true, CollectOrder: [1, 0] },
@@ -872,7 +873,7 @@ test('a survival level gets enemy pins along the bottom only', () => {
   assert.equal(level.objectives.SurvivalTurnCount, 5);
 });
 
-test('stepping on an enemy pin catches the piggy', () => {
+test('stepping on an enemy pin catches the drifter', () => {
   const game = new Game().loadLevel(parseLevel({
     grid: ['21 21 21', '0 0 0', '0 3 0'],
     objectives: { ReachEdge: true, SurvivalTurnCount: 2 },
@@ -885,7 +886,7 @@ test('stepping on an enemy pin catches the piggy', () => {
   assert.equal(p.killedBy, 'enemypin');
   assert.ok(p.caughtAt > 0, 'the red caught hex is timed to the landing');
   assert.equal(game.status, 'lost');
-  assert.equal(game.loseReason, 'The piggy was caught on an enemy pin');
+  assert.equal(game.loseReason, 'The Drifter was caught on an enemy pin');
 });
 
 test('enemy pins turn safe once the survival turns are done, and undo restores them', () => {
@@ -894,7 +895,7 @@ test('enemy pins turn safe once the survival turns are done, and undo restores t
     objectives: { ReachEdge: true, SurvivalTurnCount: 1 },
   }));
   assert.equal(game.terrain[0][1], T.ENEMY_PIN);
-  game.stepForward(); // turn 1: the piggy moves to (1,1); the timer completes
+  game.stepForward(); // turn 1: the drifter moves to (1,1); the timer completes
   assert.equal(game.terrain[0][1], T.PIN, 'the pins flipped to safe');
   assert.equal(game.status, 'playing');
   game.rewind(); // undo the turn that completed the timer
@@ -915,4 +916,88 @@ test('the enemy pin is a bigger red ring, not lit by the path', () => {
     'paths skip dots on enemy pins');
   const types = readFileSync(path.join(ROOT, 'js/types.js'), 'utf8');
   assert.ok(types.includes('ENEMY_PIN: 21'), 'enemy pin is a port-only type code');
+});
+
+// ---------- generator fairness rules + Drifter rename (v48) ----------
+
+test('generated levels never put a diamond next to a lure', () => {
+  // A diamond next to a lure can't be picked up without the Drifter
+  // dying (Sam, Nov 28 — the screenshot level, seed 304389767, had one).
+  // Lures is the factory that mixes both, so sweep it across seeds.
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    endPoints: { min: 1, max: 2, mustCollectAtLeast: 1, canCollectNoMoreThan: 0 },
+    lures: { min: 1, max: 3, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 2, max: 5, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+  };
+  for (let i = 0; i < 20; i++) {
+    const { level } = generateLevel(`lure-diamond-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const h = level.grid.length;
+    const w = level.grid[0].length;
+    for (let r = 0; r < h; r++) {
+      for (let c = 0; c < w; c++) {
+        if (level.grid[r][c] !== T.COLLECTABLE) continue;
+        for (const [nr, nc] of neighbours(r, c, h, w, ORIENTATION.HORIZONTAL)) {
+          assert.notEqual(level.grid[nr][nc], T.LURE,
+            `diamond at (${r},${c}) is next to a lure at (${nr},${nc})`);
+        }
+      }
+    }
+  }
+});
+
+test('generated levels never put a diamond in a top corner', () => {
+  // The hex-neighbour parity leaves one top corner effectively cut off
+  // (Sam, Nov 28 — the screenshot level's top-left diamond was
+  // uncollectible), and which corner flips with the height, so neither
+  // top corner gets a diamond.
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    endPoints: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    lures: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 2, max: 5, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+  };
+  for (let i = 0; i < 20; i++) {
+    const { level } = generateLevel(`corner-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const h = level.grid.length;
+    const w = level.grid[0].length;
+    assert.notEqual(level.grid[h - 1][0], T.COLLECTABLE, 'top-left corner has no diamond');
+    assert.notEqual(level.grid[h - 1][w - 1], T.COLLECTABLE, 'top-right corner has no diamond');
+  }
+});
+
+test('the character is a Drifter now, not a piggy', () => {
+  // Sam, Nov 28: the real game's name for the player character is
+  // Drifter ("Drifter 1 safe" / "All Drifters safe"). No user-facing
+  // or code reference to a piggy should remain, except the Unity repo
+  // folder name escape-piggy-island itself (and this test's own words).
+  const out = execSync(
+    "grep -rni 'piggy' --include='*.js' --include='*.html' --include='*.md' --include='*.json' --include='*.css' . --exclude-dir=node_modules --exclude-dir=.git --exclude='engine.test.js' | grep -v 'escape-piggy-island' || true",
+    { cwd: ROOT, encoding: 'utf8' },
+  ).trim();
+  assert.equal(out, '', `piggy references remain:\n${out}`);
+  const engine = readFileSync(path.join(ROOT, 'js/engine.js'), 'utf8');
+  assert.ok(engine.includes("The Drifter was caught on an enemy pin"), 'lose reason says Drifter');
+  assert.ok(engine.includes("The Drifter has nowhere left to go"), 'stuck reason says Drifter');
+  const editor = readFileSync(path.join(ROOT, 'js/editor.js'), 'utf8');
+  assert.ok(editor.includes("label: 'Drifter (player)'"), 'editor tool says Drifter');
+  const app = readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  assert.ok(app.includes('Guide the Drifter'), 'menu text says Drifter');
+});
+
+test('the AI factories are gone and the remaining factories are roomier', () => {
+  const index = JSON.parse(readFileSync(path.join(ROOT, 'factories/index.json'), 'utf8'));
+  assert.ok(!index.factories.some((e) => e.id.startsWith('ai-')), 'no AI factories in the index');
+  assert.equal(index.factories.length, 15, '11 story + 4 survival');
+  // Every generatable factory's max dimensions grew by 50% (rounded
+  // half-up); The End is fixed 21x16 and not generatable, so it stays.
+  const intro = JSON.parse(readFileSync(path.join(ROOT, 'factories/stage-1-intro.json'), 'utf8'));
+  assert.deepEqual(intro.settings.width, { min: 3, max: 8 }, 'Intro max width 5 -> 8');
+  assert.deepEqual(intro.settings.height, { min: 6, max: 12 }, 'Intro max height 8 -> 12');
+  const end = JSON.parse(readFileSync(path.join(ROOT, 'factories/stage-11-the-end.json'), 'utf8'));
+  assert.deepEqual(end.settings.width, { min: 21, max: 21 }, 'The End is untouched');
+  const factoriesJs = readFileSync(path.join(ROOT, 'js/factories.js'), 'utf8');
+  assert.ok(!factoriesJs.includes('aiGrid'), 'the Factories page has no AI section');
 });

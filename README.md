@@ -34,7 +34,7 @@ Play it: GitHub Pages serves `index.html` from `main`.
 
 ## How to play
 
-Tap a cell to preview a wall there — the piggy and every enemy show
+Tap a cell to preview a wall there — the drifter and every enemy show
 where they'd go. Tap the same cell again to place the wall and take the
 turn. Tap a wall to preview removing it. Undo rewinds a turn; Step
 forward plays turns with no wall until the level ends.
@@ -54,7 +54,7 @@ forward plays turns with no wall until the level ends.
   `BombEnemy.cs` / `PullEnemy.cs` / `NeutralDigger.cs` (searching,
   blocking, search distance, sleep range).
 - The edge/attractor rule in `World.GetCellsInPath`.
-- Objectives as in `ObjectivesBox.Refresh()`: pin-every-piggy
+- Objectives as in `ObjectivesBox.Refresh()`: pin-every-drifter
   ("ReachEdge" — it is about pins, not Edge cells), ReachOldTimer,
   survival turns, collect-at-least / no-more-than, build-exactly-N
   walls, collect-in-order.
@@ -83,7 +83,7 @@ forward plays turns with no wall until the level ends.
   diamonds in PastelGreen, safe zone as a white hex outline with a green
   diamond inside — all taken from Cell.prefab / Cell.cs / the prefabs.
   Paths are drawn to the same proportions: the ribbon is 1.1 wide with
-  the 1.0 dots fitting inside it, characters are 1.5 across so the piggy
+  the 1.0 dots fitting inside it, characters are 1.5 across so the drifter
   is unmistakable, dots run faded (0.75 -> 0.3) so they read as "not in
   the world", and they stagger in one by one (80ms per dot for the
   player, instant for enemies) with the ribbon fading in over 0.3s
@@ -103,7 +103,7 @@ forward plays turns with no wall until the level ends.
 ## Known-broken levels
 
 - `tut_0_0_B` ("Collect the diamond") appears unwinnable under the
-  ported rules — the piggy reaches a pin in two turns no matter what wall
+  ported rules — the drifter reaches a pin in two turns no matter what wall
   is placed first, and the diamond sits south of it, off every shortest
   path to a pin. It is kept as an inline test fixture until the rule
   behind it is understood (it may be broken in Unity too).

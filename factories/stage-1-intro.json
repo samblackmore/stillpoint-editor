@@ -2,7 +2,7 @@
  "id": "stage-1-intro",
  "name": "Stage 1 \u2014 Intro",
  "chapter": "INTRO - BASIC MOVEMENT",
- "theme": "Basic movement: tap to preview a wall, GO to place it; tiny boards, pin the piggy.",
+ "theme": "Basic movement: tap to preview a wall, GO to place it; tiny boards, pin the drifter.",
  "color": "#5F869F",
  "sourceLevels": [
   "tut_0_0",
@@ -21,11 +21,11 @@
  "settings": {
   "width": {
    "min": 3,
-   "max": 5
+   "max": 8
   },
   "height": {
    "min": 6,
-   "max": 8
+   "max": 12
   },
   "wallSeedCount": {
    "min": 3,

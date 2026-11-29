@@ -80,8 +80,8 @@
 //     the "thicker" read was the dot alpha, not the ribbon width.
 //     Path dots are 1.0 across (so they fit INSIDE the ribbon), and
 //     characters sit at scale 1.5 — clearly bigger than any path dot,
-//     which is how you tell the piggy from its path. The player IS
-//     full 1.5 in Unity (measured 105px piggy vs 133px hex = 0.79,
+//     which is how you tell the drifter from its path. The player IS
+//     full 1.5 in Unity (measured 105px drifter vs 133px hex = 0.79,
 //     i.e. 1.5/2 with a ribbon overlap).
 //     In canvas units (wall hex ~2.0 across = 2s): ribbon 1.1s wide,
 //     dots radius 0.5s shrinking, characters radius 0.75s.
@@ -120,8 +120,8 @@
 //     level JSONs carry no colour, so one blue for now).
 //   - EndPoint prefab is white hex-outline segments: the safe zone is a
 //     white hex outline, with the small green waypoint diamond inside it.
-import { T } from './types.js?v=47';
-import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=47';
+import { T } from './types.js?v=48';
+import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=48';
 
 // CollectableBase explosion (Unity): on pickup the 6 hex segments fly
 // apart in six directions — easeOutQuad over 1s (ExplodeTweenType 2),
@@ -620,7 +620,7 @@ export class Renderer {
           }
           // The far end always fades to 0 — even on a 1-cell path. The
           // old `n > 1 ? 0 : 1` kept the last segment at full alpha, so
-          // a piggy one cell from its destination showed a solid bar
+          // a drifter one cell from its destination showed a solid bar
           // instead of a fading ribbon (Sam, Nov 27). Unity's gradient
           // is 1.0 at the character fading to 0 at the far end whatever
           // the length; the destination ring (below) still marks the end.

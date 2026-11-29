@@ -19,11 +19,11 @@
  "settings": {
   "width": {
    "min": 3,
-   "max": 5
+   "max": 8
   },
   "height": {
    "min": 6,
-   "max": 9
+   "max": 14
   },
   "wallSeedCount": {
    "min": 0,
