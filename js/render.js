@@ -120,8 +120,8 @@
 //     level JSONs carry no colour, so one blue for now).
 //   - EndPoint prefab is white hex-outline segments: the safe zone is a
 //     white hex outline, with the small green waypoint diamond inside it.
-import { T } from './types.js?v=58';
-import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=58';
+import { T } from './types.js?v=59';
+import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=59';
 
 // CollectableBase explosion (Unity): on pickup the 6 hex segments fly
 // apart in six directions — easeOutQuad over 1s (ExplodeTweenType 2),
@@ -783,8 +783,10 @@ export class Renderer {
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      // Ghost hex: white outline, 0.3 alpha, popping in from 1.55x to 1.37x.
-      this.hexPath(x, y, s * (1.55 - 0.18 * pe));
+      // Ghost hex: white outline, 0.3 alpha, popping in from 2.33x to
+      // 2.06x — 50% bigger than Unity's 1.55x -> 1.37x, so it stays
+      // visible around the thumb holding the cell (Sam, Nov 30).
+      this.hexPath(x, y, s * 1.5 * (1.55 - 0.18 * pe));
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
       ctx.lineWidth = 2.5;
       ctx.stroke();

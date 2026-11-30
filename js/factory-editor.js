@@ -13,7 +13,7 @@
 // config shape (see generator.js DEFAULT_CONFIG). fill/read work on
 // the whole doc so the name, colour and theme are editable too, not
 // just the numbers.
-import { DEFAULT_CONFIG } from './generator.js?v=58';
+import { DEFAULT_CONFIG } from './generator.js?v=59';
 
 const $ = (id) => document.getElementById(id);
 
