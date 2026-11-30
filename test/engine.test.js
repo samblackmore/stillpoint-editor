@@ -1080,6 +1080,89 @@ test('the Ordered Diamonds factory rolls random pin edges', () => {
     'the order covers every diamond');
 });
 
+// ---------- diamond pin-adjacency rule (v55) ----------
+
+test('at most one diamond neighbours a pin per level', () => {
+  // Sam, Nov 29: only one diamond can neighbour a pin per level, in
+  // any direction. A diamond against the pins strands the rest — the
+  // Drifter collects it, then routes onto the pin and the level ends
+  // before the other diamonds can be collected. Small boards with
+  // many diamonds make pin-adjacent diamonds common, so the rule
+  // gets exercised hard here.
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    width: { min: 6, max: 6 },
+    height: { min: 6, max: 6 },
+    pinEdges: 'bottom',
+    endPoints: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    lures: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 3, max: 5, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+  };
+  for (let i = 0; i < 40; i++) {
+    const { level } = generateLevel(`pin-adjacent-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const h = level.grid.length;
+    const w = level.grid[0].length;
+    const isPin = (t) => t === T.PIN || t === T.ENEMY_PIN;
+    let adjacent = 0;
+    for (let r = 0; r < h; r++) {
+      for (let c = 0; c < w; c++) {
+        if (level.grid[r][c] !== T.COLLECTABLE) continue;
+        if (neighbours(r, c, h, w, ORIENTATION.HORIZONTAL)
+          .some(([nr, nc]) => isPin(level.grid[nr][nc]))) adjacent++;
+      }
+    }
+    assert.ok(adjacent <= 1, `at most one diamond neighbours a pin (found ${adjacent})`);
+  }
+});
+
+test('in an ordered level the pin-adjacent diamond is the last in the order', () => {
+  // Sam, Nov 29: if a level is ordered, the one diamond allowed to
+  // neighbour a pin must be the LAST in the collect order — a non-last
+  // diamond against the pins ends the level before the rest of the
+  // order can be collected. The order is a shuffled permutation of
+  // the diamonds' row-major indices, so the last to collect is
+  // CollectOrder[colCount - 1].
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    width: { min: 6, max: 6 },
+    height: { min: 6, max: 6 },
+    pinEdges: 'bottom',
+    endPoints: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    lures: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 3, max: 5, mustCollectAtLeast: 2, canCollectNoMoreThan: 0 },
+    orderObjective: true,
+  };
+  let sawAdjacent = 0;
+  for (let i = 0; i < 40; i++) {
+    const { level } = generateLevel(`pin-order-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const h = level.grid.length;
+    const w = level.grid[0].length;
+    const isPin = (t) => t === T.PIN || t === T.ENEMY_PIN;
+    const diamonds = [];
+    for (let r = 0; r < h; r++) {
+      for (let c = 0; c < w; c++) {
+        if (level.grid[r][c] === T.COLLECTABLE) diamonds.push([r, c]);
+      }
+    }
+    const order = level.objectives.CollectOrder;
+    assert.equal(order.length, diamonds.length, 'the order covers every diamond');
+    const adjacent = diamonds
+      .map((pos, rowMajor) => ({ rowMajor, pos }))
+      .filter(({ pos: [r, c] }) =>
+        neighbours(r, c, h, w, ORIENTATION.HORIZONTAL)
+          .some(([nr, nc]) => isPin(level.grid[nr][nc])));
+    assert.ok(adjacent.length <= 1, 'at most one diamond neighbours a pin');
+    if (adjacent.length === 1) {
+      sawAdjacent++;
+      assert.equal(adjacent[0].rowMajor, order[order.length - 1],
+        'the pin-adjacent diamond is the last in the order');
+    }
+  }
+  assert.ok(sawAdjacent > 0, `the rule was exercised (saw a pin-adjacent diamond in ${sawAdjacent} levels)`);
+});
+
 // ---------- path ribbon alpha (v51) ----------
 
 test('ribbonAlpha fades gradually along the whole path, no plateau', () => {

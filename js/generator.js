@@ -7,9 +7,9 @@
 // around the seeds. Everything else is placed by rejection sampling with
 // minimum-separation rules (LayoutCells), retrying the whole level up to
 // 100 times when a placement fails.
-import { T } from './types.js?v=54';
-import { RNG } from './rng.js?v=54';
-import { Nav, ORIENTATION } from './nav.js?v=54';
+import { T } from './types.js?v=55';
+import { RNG } from './rng.js?v=55';
+import { Nav, ORIENTATION, neighbours } from './nav.js?v=55';
 
 const DENSITY = { VerySparse: 1.5, Sparse: 1.3, Normal: 1, Dense: 0.75 };
 
@@ -358,6 +358,34 @@ function tryGenerate(rng, cfg, color) {
   const endCount = layout.cells.flat().filter((t) => t === T.ENDPOINT).length;
   const colCount = layout.cells.flat().filter((t) => t === T.COLLECTABLE).length;
   const lureCount = layout.cells.flat().filter((t) => t === T.LURE).length;
+  // The collect order is rolled here, before the pin rule below needs
+  // it — a shuffled permutation of the diamonds' row-major indices
+  // (the engine numbers diamonds in row-major order, and the displayed
+  // number is CollectOrder.indexOf(rowMajorIndex) + 1, so the LAST
+  // diamond to collect is CollectOrder[colCount - 1]).
+  const collectOrder = cfg.orderObjective ? shuffledRange(rng, colCount) : [];
+
+  // Only one diamond may neighbour a pin per level, in any direction
+  // (Sam, Nov 29) — and in an ordered level that one diamond must be
+  // the LAST in the collect order. A diamond against the pins strands
+  // the rest: the Drifter collects it, then routes onto the pin on the
+  // next turn and the level ends before the other diamonds can be
+  // collected in order. Pins are T.PIN and the survival T.ENEMY_PIN.
+  const diamonds = [];
+  for (let r = 0; r < layout.height; r++) {
+    for (let c = 0; c < layout.width; c++) {
+      if (layout.cells[r][c] === T.COLLECTABLE) diamonds.push([r, c]);
+    }
+  }
+  const pinAdjacent = diamonds
+    .map((pos, i) => ({ rowMajor: i, pos }))
+    .filter(({ pos: [r, c] }) =>
+      neighbours(r, c, layout.height, layout.width, ORIENTATION.HORIZONTAL)
+        .some(([nr, nc]) => layout.cells[nr][nc] === T.PIN || layout.cells[nr][nc] === T.ENEMY_PIN));
+  if (pinAdjacent.length > 1) return null;
+  if (cfg.orderObjective && pinAdjacent.length === 1
+    && pinAdjacent[0].rowMajor !== collectOrder[colCount - 1]) return null;
+
   if (endCount > 0) {
     collectObjectives.push({
       ItemType: T.ENDPOINT,
@@ -395,7 +423,7 @@ function tryGenerate(rng, cfg, color) {
       ReachEdge: true,
       SurvivalTurnCount: survival,
       CollectItemObjectives: collectObjectives,
-      CollectOrder: cfg.orderObjective ? shuffledRange(rng, colCount) : [],
+      CollectOrder: collectOrder,
     },
   };
 }

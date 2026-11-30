@@ -237,6 +237,7 @@ main {
 .factory-form .field input[type="text"] { width: 100%; max-width: 260px; }
 .factory-form .field input[type="color"] { width: 44px; height: 28px; padding: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
 .factory-form h4 { grid-column: 1 / -1; margin: 8px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.factory-form .form-hint { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
 .factory-form .field .range { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .factory-form .field .range label { color: rgba(255, 255, 255, 0.85); }
 .factory-form .radio-group-label { display: block; width: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-top: 4px; }

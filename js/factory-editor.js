@@ -13,7 +13,7 @@
 // config shape (see generator.js DEFAULT_CONFIG). fill/read work on
 // the whole doc so the name, colour and theme are editable too, not
 // just the numbers.
-import { DEFAULT_CONFIG } from './generator.js?v=54';
+import { DEFAULT_CONFIG } from './generator.js?v=55';
 
 const $ = (id) => document.getElementById(id);
 
@@ -68,6 +68,7 @@ export function factoryFormHtml() {
   <div class="field"><label>Chapter</label><input type="text" id="fChapter" size="28"></div>
   <div class="field"><label><input type="checkbox" id="fGeneratable"> Generatable</label></div>
   <h4>Board</h4>
+  <p class="form-hint">Each pair is min – max: the generator rolls a random number in that range for every level.</p>
   ${rangeRow('Width', 'fWidthMin', 'fWidthMax', 3, 21)}
   ${rangeRow('Height', 'fHeightMin', 'fHeightMax', 3, 16)}
   ${rangeRow('Wall seeds', 'fSeedsMin', 'fSeedsMax', 0, 9)}
@@ -83,6 +84,7 @@ export function factoryFormHtml() {
   ${rangeRow('Diggers', 'fDiggerMin', 'fDiggerMax', 0, 4)}
   ${rangeRow('Flood', 'fFloodMin', 'fFloodMax', 0, 4)}
   <h4>Items</h4>
+  <p class="form-hint">≥ is how many you must collect, ≤ is the most that counts (0 = no limit).</p>
   ${itemsRow('Endpoints', 'fEndMin', 'fEndMax', 'fEndMust', 'fEndAtMost', 0, 4)}
   ${itemsRow('Lures', 'fLureMin', 'fLureMax', 'fLureMust', 'fLureAtMost', 0, 7)}
   ${itemsRow('Diamonds', 'fDiamMin', 'fDiamMax', 'fDiamMust', 'fDiamAtMost', 0, 5)}
