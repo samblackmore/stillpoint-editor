@@ -1,10 +1,10 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-commit / hold-to-preview input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=57';
-import { Renderer } from './render.js?v=57';
-import { parseLevel } from './levels.js?v=57';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=57';
-import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=57';
+import { Game } from './engine.js?v=58';
+import { Renderer } from './render.js?v=58';
+import { parseLevel } from './levels.js?v=58';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=58';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=58';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -304,10 +304,13 @@ function boardCellFromEvent(ev) {
 // was tedious and really slowed the pace of the game. Now:
 //   - a quick tap commits at once (build/remove the wall, advance);
 //   - press and hold past HOLD_TO_PREVIEW_MS to enter preview mode;
+//   - drag while holding to move the preview to another cell (Sam,
+//     Nov 30 — the preview follows the pointer);
 //   - release on the grid to build/commit the previewed move;
 //   - release off the grid (or pointercancel) to cancel the preview.
 const HOLD_TO_PREVIEW_MS = 300;
 let pressCell = null;
+let hoverCell = null;
 let holdTimer = null;
 
 function onBoardPointerDown(ev) {
@@ -324,15 +327,34 @@ function onBoardPointerDown(ev) {
     return;
   }
   pressCell = cell;
+  hoverCell = cell;
   // Capture the pointer so the release is seen even if it drifts off
   // the board — that's how "release off grid cancels" is detected.
   try { $('board').setPointerCapture(ev.pointerId); } catch { /* pointer capture unsupported: the release still fires on the board */ }
   holdTimer = setTimeout(() => {
     holdTimer = null;
-    if (!game || game.status !== 'playing' || !pressCell) return;
-    game.preview(pressCell.row, pressCell.col);
+    if (!game || game.status !== 'playing' || !hoverCell) return;
+    game.preview(hoverCell.row, hoverCell.col);
     updateHUD();
   }, HOLD_TO_PREVIEW_MS);
+}
+
+function onBoardPointerMove(ev) {
+  if (!pressCell) return; // not holding
+  const cell = boardCellFromEvent(ev);
+  hoverCell = cell;
+  if (holdTimer !== null) return; // still within the tap window: no preview yet
+  if (!cell) return; // off the grid: leave the preview where it is; the release cancels it
+  // While a preview is up, dragging to another cell moves the preview
+  // there — the preview follows the pointer. Only re-preview on a cell
+  // change (preview recomputes every character's path, so don't redo
+  // it for every move event). If the press cell couldn't take a wall
+  // there is no preview yet, so dragging onto a buildable cell starts
+  // one there instead.
+  const cur = game.previewState;
+  if (cur && cur.row === cell.row && cur.col === cell.col) return;
+  game.preview(cell.row, cell.col);
+  updateHUD();
 }
 
 function onBoardPointerUp(ev) {
@@ -340,21 +362,23 @@ function onBoardPointerUp(ev) {
     // Released before the hold delay — a tap: commit at once.
     clearTimeout(holdTimer);
     holdTimer = null;
-    if (!game || game.status !== 'playing' || !pressCell) { pressCell = null; return; }
+    if (!game || game.status !== 'playing' || !pressCell) { pressCell = null; hoverCell = null; return; }
     game.tapToCommit(pressCell.row, pressCell.col);
     pressCell = null;
+    hoverCell = null;
     updateHUD();
     return;
   }
   // Released after the hold delay — a preview is up (if the cell was
   // buildable). Release on the grid builds it; release off it cancels.
-  if (!game || !pressCell) { pressCell = null; return; }
+  if (!game || !pressCell) { pressCell = null; hoverCell = null; return; }
   if (game.previewState) {
     if (boardCellFromEvent(ev)) game.commit();
     else game.clearPreview();
     updateHUD();
   }
   pressCell = null;
+  hoverCell = null;
 }
 
 function onBoardPointerCancel() {
@@ -364,6 +388,7 @@ function onBoardPointerCancel() {
     updateHUD();
   }
   pressCell = null;
+  hoverCell = null;
 }
 
 async function startFromParams() {
@@ -554,6 +579,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // update). Pointer events, not click: a click can't tell a quick tap
   // from a hold, and the release position decides build vs cancel.
   $('board').addEventListener('pointerdown', onBoardPointerDown);
+  $('board').addEventListener('pointermove', onBoardPointerMove);
   $('board').addEventListener('pointerup', onBoardPointerUp);
   $('board').addEventListener('pointercancel', onBoardPointerCancel);
   // Tap anywhere after a win on a factory level to play the next one

@@ -8,7 +8,7 @@
 import {
   buildFactoryForm, fillFactoryForm, readFactoryForm,
   applyFactoryOverride, newFactoryDoc,
-} from './factory-editor.js?v=57';
+} from './factory-editor.js?v=58';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';

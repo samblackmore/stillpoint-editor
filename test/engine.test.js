@@ -630,6 +630,28 @@ test('preview then commit still works for the hold path', () => {
   assert.equal(game.previewState, null);
 });
 
+test('previewing another cell moves the preview there', () => {
+  // Sam, Nov 30: dragging to a different cell while in preview mode
+  // moves the preview there — the preview follows the pointer. The
+  // engine half is just preview() again on the new cell.
+  const game = new Game().loadLevel(parseLevel({
+    grid: ['18 18 18', '0 0 0', '0 3 0'],
+    objectives: {},
+  }));
+  game.preview(1, 0);
+  assert.equal(game.previewState.row, 1);
+  assert.equal(game.previewState.col, 0);
+  assert.equal(game.turn, 0);
+  game.preview(1, 2);
+  assert.equal(game.previewState.row, 1);
+  assert.equal(game.previewState.col, 2, 'the preview moved to the new cell');
+  assert.equal(game.turn, 0, 'moving the preview spends no turn');
+  assert.equal(game.terrain[1][0], T.EMPTY, 'the old cell was never built');
+  assert.equal(game.commit(), true);
+  assert.equal(game.terrain[1][2], T.WALL, 'the new cell is the one built');
+  assert.equal(game.turn, 1);
+});
+
 // ---------- path point stays until arrival (v37) ----------
 
 test('the path point stays drawn until the character reaches it', () => {
