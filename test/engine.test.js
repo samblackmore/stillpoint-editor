@@ -531,6 +531,43 @@ test('a player does not route to a lure along the pin row', () => {
   assert.ok(!through.some((s) => game.terrain[s.row][s.col] === T.PIN));
 });
 
+test('a player does not cross pins to reach a waypoint', () => {
+  // Sam, Nov 29: a Waypoints level routed THROUGH pins to reach a
+  // waypoint — and stepping on a pin finishes the drifter, so it never
+  // gets there. A pin is terminal: the flood records it as a
+  // destination but never expands beyond it, so no path to any other
+  // target can pass through a pin. Same board as the lure test, but
+  // the target is an endpoint (a waypoint) instead of a lure.
+  const game = new Game().loadLevel(parseLevel({
+    grid: ['18 18 18 18 18', '0 1 1 1 0', '0 0 0 1 3', '5 0 0 1 0'],
+    objectives: {},
+  }));
+  const p = game.players()[0];
+  assert.equal(p.target.type, T.PIN);
+  assert.deepEqual(p.path.map((s) => [s.row, s.col]), [[1, 4], [0, 4]]);
+  const through = p.path.slice(0, -1);
+  assert.ok(!through.some((s) => game.terrain[s.row][s.col] === T.PIN));
+  // And across generated levels, no character's path ever passes
+  // through a pin to reach something else.
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    endPoints: { min: 1, max: 2, mustCollectAtLeast: 1, canCollectNoMoreThan: 0 },
+    lures: { min: 0, max: 1, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 1, max: 3, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+  };
+  for (let i = 0; i < 20; i++) {
+    const { level } = generateLevel(`no-pin-cross-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const g = new Game().loadLevel(level);
+    for (const ch of g.chars) {
+      if (!ch.alive || !ch.path.length) continue;
+      const throughPin = ch.path.slice(0, -1);
+      assert.ok(!throughPin.some((s) => g.terrain[s.row][s.col] === T.PIN || g.terrain[s.row][s.col] === T.ENEMY_PIN),
+        `a path crosses a pin (seed no-pin-cross-${i})`);
+    }
+  }
+});
+
 // ---------- path point stays until arrival (v37) ----------
 
 test('the path point stays drawn until the character reaches it', () => {
