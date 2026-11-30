@@ -1,10 +1,10 @@
 // App wiring for index.html: menu (daily, random), play view,
-// tap-to-preview / tap-to-commit input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=56';
-import { Renderer } from './render.js?v=56';
-import { parseLevel } from './levels.js?v=56';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=56';
-import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=56';
+// tap-to-commit / hold-to-preview input, HUD, best scores in localStorage.
+import { Game } from './engine.js?v=57';
+import { Renderer } from './render.js?v=57';
+import { parseLevel } from './levels.js?v=57';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=57';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=57';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -204,8 +204,8 @@ function updateHUD() {
   const flagRunning = finishTimer !== null;
   $('undoBtn').disabled = game.history.length === 0 || game.movesAnimating() || flagRunning;
   // The finish flag is Unity's 🏁 button: it runs while the game is in
-  // play and no wall is being previewed (in preview mode the only way
-  // to commit is tapping the previewed cell again). Levels with
+  // play and no wall is being previewed (in preview mode the way to
+  // commit is releasing on the grid). Levels with
   // disableFinishFlag hide it entirely, as Unity does.
   const flagBtn = $('flagBtn');
   flagBtn.style.display = game.def.disableFinishFlag ? 'none' : '';
@@ -250,8 +250,8 @@ function updateHUD() {
 // player collects a waypoint (endpoint), a player reaches a pin, or
 // 100 turns pass (Unity's MAX_TURNS). While it runs the other game
 // buttons are disabled, like Unity's DisableGameButtonsWhileMoving.
-// Previewing is not a way in: in preview mode the only way to commit
-// is tapping the previewed cell again.
+// Previewing is not a way in: in preview mode the way to commit is
+// releasing on the grid, so the flag stays out until the preview ends.
 function startFinishFlag() {
   if (!game || game.status !== 'playing') return;
   if (game.def.disableFinishFlag || game.previewState) return;
@@ -292,18 +292,30 @@ async function nextFactoryLevel() {
   startLevel(res.level, { id: `gen-${seed}`, name: `Random level — seed ${seed} (${factory.name})`, kind: 'random', factory: factoryId, seed, factoryName: factory.name });
 }
 
-function onBoardTap(ev) {
-  // Unity blocks input while the turn's moves are still animating, and
-  // while the finish flag is running its multi-turn.
-  if (!game || game.movesAnimating() || finishTimer !== null) return;  const rect = $('board').getBoundingClientRect();
+function boardCellFromEvent(ev) {
+  const rect = $('board').getBoundingClientRect();
   const x = (ev.clientX - rect.left) * ($('board').width / rect.width / window.devicePixelRatio);
   const y = (ev.clientY - rect.top) * ($('board').height / rect.height / window.devicePixelRatio);
-  const cell = renderer.cellAt(x, y);
-  if (!cell) {
-    game.clearPreview();
-    updateHUD();
-    return;
-  }
+  return renderer.cellAt(x, y);
+}
+
+// Tap to commit, hold to preview (Sam, Nov 29 — the Unity controls
+// update). The old double-tap (tap to preview, tap again to commit)
+// was tedious and really slowed the pace of the game. Now:
+//   - a quick tap commits at once (build/remove the wall, advance);
+//   - press and hold past HOLD_TO_PREVIEW_MS to enter preview mode;
+//   - release on the grid to build/commit the previewed move;
+//   - release off the grid (or pointercancel) to cancel the preview.
+const HOLD_TO_PREVIEW_MS = 300;
+let pressCell = null;
+let holdTimer = null;
+
+function onBoardPointerDown(ev) {
+  // Unity blocks input while the turn's moves are still animating, and
+  // while the finish flag is running its multi-turn.
+  if (!game || game.status !== 'playing' || game.movesAnimating() || finishTimer !== null) return;
+  const cell = boardCellFromEvent(ev);
+  if (!cell) return;
   // Tapping a hint marker dismisses all hints (HintMarkerTap) instead
   // of previewing a wall there.
   if (game.hintsShown && (game.def.hints || []).some((h) => h.Y === cell.row && h.X === cell.col)) {
@@ -311,8 +323,47 @@ function onBoardTap(ev) {
     updateHUD();
     return;
   }
-  game.preview(cell.row, cell.col);
-  updateHUD();
+  pressCell = cell;
+  // Capture the pointer so the release is seen even if it drifts off
+  // the board — that's how "release off grid cancels" is detected.
+  try { $('board').setPointerCapture(ev.pointerId); } catch { /* pointer capture unsupported: the release still fires on the board */ }
+  holdTimer = setTimeout(() => {
+    holdTimer = null;
+    if (!game || game.status !== 'playing' || !pressCell) return;
+    game.preview(pressCell.row, pressCell.col);
+    updateHUD();
+  }, HOLD_TO_PREVIEW_MS);
+}
+
+function onBoardPointerUp(ev) {
+  if (holdTimer !== null) {
+    // Released before the hold delay — a tap: commit at once.
+    clearTimeout(holdTimer);
+    holdTimer = null;
+    if (!game || game.status !== 'playing' || !pressCell) { pressCell = null; return; }
+    game.tapToCommit(pressCell.row, pressCell.col);
+    pressCell = null;
+    updateHUD();
+    return;
+  }
+  // Released after the hold delay — a preview is up (if the cell was
+  // buildable). Release on the grid builds it; release off it cancels.
+  if (!game || !pressCell) { pressCell = null; return; }
+  if (game.previewState) {
+    if (boardCellFromEvent(ev)) game.commit();
+    else game.clearPreview();
+    updateHUD();
+  }
+  pressCell = null;
+}
+
+function onBoardPointerCancel() {
+  if (holdTimer !== null) { clearTimeout(holdTimer); holdTimer = null; }
+  if (game && game.previewState) {
+    game.clearPreview();
+    updateHUD();
+  }
+  pressCell = null;
 }
 
 async function startFromParams() {
@@ -499,7 +550,12 @@ async function openFactoryEditor() {
 // ---- Boot ----
 
 document.addEventListener('DOMContentLoaded', () => {
-  $('board').addEventListener('click', onBoardTap);
+  // Tap to commit, hold to preview (Sam, Nov 29 — the Unity controls
+  // update). Pointer events, not click: a click can't tell a quick tap
+  // from a hold, and the release position decides build vs cancel.
+  $('board').addEventListener('pointerdown', onBoardPointerDown);
+  $('board').addEventListener('pointerup', onBoardPointerUp);
+  $('board').addEventListener('pointercancel', onBoardPointerCancel);
   // Tap anywhere after a win on a factory level to play the next one
   // from the same factory. Buttons and links keep their own actions
   // (undo the win, restart, navigate away) — only taps on the board,
@@ -510,7 +566,8 @@ document.addEventListener('DOMContentLoaded', () => {
     nextFactoryLevel();
   });
   // Hints (MenuController.ShowHints): H key or the ? button shows the
-  // level's hint markers; tapping one dismisses them (see onBoardTap).
+  // level's hint markers; tapping one dismisses them (see
+  // onBoardPointerDown).
   const showHints = () => {
     if (!game || !(game.def.hints || []).length) return;
     game.hintsShown = true;

@@ -7,9 +7,9 @@
 // around the seeds. Everything else is placed by rejection sampling with
 // minimum-separation rules (LayoutCells), retrying the whole level up to
 // 100 times when a placement fails.
-import { T } from './types.js?v=56';
-import { RNG } from './rng.js?v=56';
-import { Nav, ORIENTATION, neighbours } from './nav.js?v=56';
+import { T } from './types.js?v=57';
+import { RNG } from './rng.js?v=57';
+import { Nav, ORIENTATION, neighbours } from './nav.js?v=57';
 
 const DENSITY = { VerySparse: 1.5, Sparse: 1.3, Normal: 1, Dense: 0.75 };
 
@@ -365,12 +365,16 @@ function tryGenerate(rng, cfg, color) {
   // diamond to collect is CollectOrder[colCount - 1]).
   const collectOrder = cfg.orderObjective ? shuffledRange(rng, colCount) : [];
 
-  // Only one diamond may neighbour a pin per level, in any direction
-  // (Sam, Nov 29) — and in an ordered level that one diamond must be
-  // the LAST in the collect order. A diamond against the pins strands
-  // the rest: the Drifter collects it, then routes onto the pin on the
-  // next turn and the level ends before the other diamonds can be
-  // collected in order. Pins are T.PIN and the survival T.ENEMY_PIN.
+  // Only one diamond may neighbour a pin or an edge cell per level,
+  // in any direction (Sam, Nov 29) — and in an ordered level that one
+  // diamond must be the LAST in the collect order. A diamond against
+  // the pins or the edge strands the rest: the Drifter collects it,
+  // then routes onto the pin or edge on the next turn and the level
+  // ends before the other diamonds can be collected in order. Pins
+  // are T.PIN and the survival T.ENEMY_PIN; edge cells are T.EDGE.
+  // (The placement separation already keeps diamonds two flood steps
+  // from edges, so the edge half of this rule is a safety net — but
+  // Sam asked for it explicitly, and it holds if that ever changes.)
   const diamonds = [];
   for (let r = 0; r < layout.height; r++) {
     for (let c = 0; c < layout.width; c++) {
@@ -381,7 +385,7 @@ function tryGenerate(rng, cfg, color) {
     .map((pos, i) => ({ rowMajor: i, pos }))
     .filter(({ pos: [r, c] }) =>
       neighbours(r, c, layout.height, layout.width, ORIENTATION.HORIZONTAL)
-        .some(([nr, nc]) => layout.cells[nr][nc] === T.PIN || layout.cells[nr][nc] === T.ENEMY_PIN));
+        .some(([nr, nc]) => layout.cells[nr][nc] === T.PIN || layout.cells[nr][nc] === T.ENEMY_PIN || layout.cells[nr][nc] === T.EDGE));
   if (pinAdjacent.length > 1) return null;
   if (cfg.orderObjective && pinAdjacent.length === 1
     && pinAdjacent[0].rowMajor !== collectOrder[colCount - 1]) return null;

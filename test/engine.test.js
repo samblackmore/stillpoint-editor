@@ -568,6 +568,68 @@ test('a player does not cross pins to reach a waypoint', () => {
   }
 });
 
+// ---------- tap to commit, hold to preview (v57) ----------
+
+test('tapToCommit builds a wall and advances the turn in one call', () => {
+  // Sam, Nov 29 — the Unity controls update: a quick tap commits at
+  // once, with no preview step. The old double-tap (tap to preview,
+  // tap again to commit) was tedious and slowed the pace of the game.
+  const game = new Game().loadLevel(parseLevel({
+    grid: ['18 18 18', '0 0 0', '0 3 0'],
+    objectives: {},
+  }));
+  assert.equal(game.turn, 0);
+  assert.equal(game.tapToCommit(1, 0), true);
+  assert.equal(game.terrain[1][0], T.WALL, 'the wall is built');
+  assert.equal(game.turn, 1, 'the turn advanced');
+  assert.equal(game.previewState, null, 'no preview is left over');
+  assert.equal(game.status, 'playing');
+});
+
+test('tapToCommit removes a wall in one call', () => {
+  const game = new Game().loadLevel(parseLevel({
+    grid: ['18 18 18', '0 1 0', '0 3 0'],
+    objectives: {},
+  }));
+  assert.equal(game.terrain[1][1], T.WALL);
+  assert.equal(game.tapToCommit(1, 1), true);
+  assert.equal(game.terrain[1][1], T.EMPTY, 'the wall is removed');
+  assert.equal(game.turn, 1);
+});
+
+test('tapToCommit on a cell that cannot take a wall does nothing', () => {
+  const game = new Game().loadLevel(parseLevel({
+    grid: ['18 18 18', '0 5 0', '0 3 0'],
+    objectives: {},
+  }));
+  // The endpoint cell (1,1) can't take a wall.
+  assert.equal(game.tapToCommit(1, 1), false);
+  assert.equal(game.turn, 0, 'no turn was spent');
+  assert.equal(game.previewState, null);
+  // And the player's own cell can't either.
+  assert.equal(game.tapToCommit(2, 1), false);
+  assert.equal(game.turn, 0);
+});
+
+test('preview then commit still works for the hold path', () => {
+  // Hold to preview is preview() + commit() on release — the engine
+  // half of it is unchanged: preview sets the hypothetical state,
+  // commit applies it.
+  const game = new Game().loadLevel(parseLevel({
+    grid: ['18 18 18', '0 0 0', '0 3 0'],
+    objectives: {},
+  }));
+  const preview = game.preview(1, 0);
+  assert.ok(preview, 'a preview is up');
+  assert.equal(preview.action, 'build');
+  assert.equal(game.previewState.row, 1);
+  assert.equal(game.turn, 0, 'previewing spends no turn');
+  assert.equal(game.commit(), true);
+  assert.equal(game.terrain[1][0], T.WALL);
+  assert.equal(game.turn, 1);
+  assert.equal(game.previewState, null);
+});
+
 // ---------- path point stays until arrival (v37) ----------
 
 test('the path point stays drawn until the character reaches it', () => {
@@ -1119,13 +1181,13 @@ test('the Ordered Diamonds factory rolls random pin edges', () => {
 
 // ---------- diamond pin-adjacency rule (v55) ----------
 
-test('at most one diamond neighbours a pin per level', () => {
-  // Sam, Nov 29: only one diamond can neighbour a pin per level, in
-  // any direction. A diamond against the pins strands the rest — the
-  // Drifter collects it, then routes onto the pin and the level ends
-  // before the other diamonds can be collected. Small boards with
-  // many diamonds make pin-adjacent diamonds common, so the rule
-  // gets exercised hard here.
+test('at most one diamond neighbours a pin or an edge per level', () => {
+  // Sam, Nov 29: only one diamond can neighbour a pin or an edge
+  // cell per level, in any direction. A diamond against the pins or
+  // the edge strands the rest — the Drifter collects it, then routes
+  // onto the pin or edge and the level ends before the other diamonds
+  // can be collected. Small boards with many diamonds make
+  // pin-adjacent diamonds common, so the rule gets exercised hard here.
   const cfg = {
     ...DEFAULT_CONFIG,
     width: { min: 6, max: 6 },
@@ -1140,26 +1202,26 @@ test('at most one diamond neighbours a pin per level', () => {
     assert.ok(level, 'a level generates');
     const h = level.grid.length;
     const w = level.grid[0].length;
-    const isPin = (t) => t === T.PIN || t === T.ENEMY_PIN;
+    const isPinOrEdge = (t) => t === T.PIN || t === T.ENEMY_PIN || t === T.EDGE;
     let adjacent = 0;
     for (let r = 0; r < h; r++) {
       for (let c = 0; c < w; c++) {
         if (level.grid[r][c] !== T.COLLECTABLE) continue;
         if (neighbours(r, c, h, w, ORIENTATION.HORIZONTAL)
-          .some(([nr, nc]) => isPin(level.grid[nr][nc]))) adjacent++;
+          .some(([nr, nc]) => isPinOrEdge(level.grid[nr][nc]))) adjacent++;
       }
     }
-    assert.ok(adjacent <= 1, `at most one diamond neighbours a pin (found ${adjacent})`);
+    assert.ok(adjacent <= 1, `at most one diamond neighbours a pin or edge (found ${adjacent})`);
   }
 });
 
 test('in an ordered level the pin-adjacent diamond is the last in the order', () => {
   // Sam, Nov 29: if a level is ordered, the one diamond allowed to
-  // neighbour a pin must be the LAST in the collect order — a non-last
-  // diamond against the pins ends the level before the rest of the
-  // order can be collected. The order is a shuffled permutation of
-  // the diamonds' row-major indices, so the last to collect is
-  // CollectOrder[colCount - 1].
+  // neighbour a pin or an edge must be the LAST in the collect order
+  // — a non-last diamond against the pins or the edge ends the level
+  // before the rest of the order can be collected. The order is a
+  // shuffled permutation of the diamonds' row-major indices, so the
+  // last to collect is CollectOrder[colCount - 1].
   const cfg = {
     ...DEFAULT_CONFIG,
     width: { min: 6, max: 6 },
@@ -1176,7 +1238,7 @@ test('in an ordered level the pin-adjacent diamond is the last in the order', ()
     assert.ok(level, 'a level generates');
     const h = level.grid.length;
     const w = level.grid[0].length;
-    const isPin = (t) => t === T.PIN || t === T.ENEMY_PIN;
+    const isPinOrEdge = (t) => t === T.PIN || t === T.ENEMY_PIN || t === T.EDGE;
     const diamonds = [];
     for (let r = 0; r < h; r++) {
       for (let c = 0; c < w; c++) {
@@ -1189,8 +1251,8 @@ test('in an ordered level the pin-adjacent diamond is the last in the order', ()
       .map((pos, rowMajor) => ({ rowMajor, pos }))
       .filter(({ pos: [r, c] }) =>
         neighbours(r, c, h, w, ORIENTATION.HORIZONTAL)
-          .some(([nr, nc]) => isPin(level.grid[nr][nc])));
-    assert.ok(adjacent.length <= 1, 'at most one diamond neighbours a pin');
+          .some(([nr, nc]) => isPinOrEdge(level.grid[nr][nc])));
+    assert.ok(adjacent.length <= 1, 'at most one diamond neighbours a pin or edge');
     if (adjacent.length === 1) {
       sawAdjacent++;
       assert.equal(adjacent[0].rowMajor, order[order.length - 1],

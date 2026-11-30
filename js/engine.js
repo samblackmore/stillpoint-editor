@@ -2,15 +2,17 @@
 // GameStateController + World.GetCellsInPath), simplified where noted.
 //
 // One turn:
-//   1. The player taps a cell to preview a wall build (or a wall removal).
-//      Every character's path is recomputed against that hypothetical grid
-//      and drawn, exactly like Unity's PreviewTurns.
-//   2. Tapping the same cell again commits: the wall is placed/removed and
-//      every character advances one step along its path.
-//   3. Enemies adjacent to a player catch it; a player stepping on the
+//   1. The player taps a cell to build/remove a wall at once (tap to
+//      commit), or presses and holds to preview the wall first —
+//      release on the grid to build it, release off the grid to cancel
+//      (Sam, Nov 29 — the Unity controls update; the old double-tap
+//      to preview then commit was tedious and slowed the pace).
+//      Every character's path is recomputed against that hypothetical
+//      grid and drawn, exactly like Unity's PreviewTurns.
+//   2. Enemies adjacent to a player catch it; a player stepping on the
 //      Edge is lost (unless reaching the edge is the objective); pickups
 //      are collected; objectives are checked.
-//   4. Rewind pops a snapshot of the whole state (Unity rewinds
+//   3. Rewind pops a snapshot of the whole state (Unity rewinds
 //      incrementally; snapshots are simpler and exact for these grid sizes).
 //
 // Deliberately simplified in this first version (see README):
@@ -18,8 +20,8 @@
 //     a player ending a turn next to one dies.
 //   - No flood spreading when a character has no path; it simply stays put.
 //   - No fog: the whole board is visible.
-import { T, RULES, ITEM_TYPES, STATIC_ITEM_TYPES, CHARACTER_KINDS } from './types.js?v=56';
-import { Nav, ORIENTATION } from './nav.js?v=56';
+import { T, RULES, ITEM_TYPES, STATIC_ITEM_TYPES, CHARACTER_KINDS } from './types.js?v=57';
+import { Nav, ORIENTATION } from './nav.js?v=57';
 
 // Unity turn animation (UnitController + Character.AnimateMove): the
 // first character starts at once (MoveDelayInitial 0), each next
@@ -211,7 +213,21 @@ export class Game {
     }
   }
 
-  // ---- Preview / commit (tap to preview, tap again to commit) ----
+  // ---- Preview / commit (tap to commit, hold to preview) ----
+
+  // Tap to commit (Sam, Nov 29 — the Unity controls update): a quick
+  // tap builds/removes the wall and advances the turn at once, with no
+  // preview step. This is preview + commit in one call — the old
+  // double-tap (tap to preview, tap again to commit) was tedious and
+  // slowed the pace of the game.
+  tapToCommit(row, col) {
+    if (this.status !== 'playing') return false;
+    const res = this.preview(row, col);
+    if (res === null) return false; // not a buildable cell
+    if (res === true) return true; // preview() committed it (it was already the previewed cell)
+    // res is the fresh previewState — commit it now.
+    return this.commit();
+  }
 
   canBuildAt(row, col) {
     const t = this.terrain[row][col];

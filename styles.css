@@ -447,7 +447,10 @@ canvas#board {
   display: block;
   max-width: 100%;
   height: auto;
-  touch-action: manipulation;
+  /* Hold to preview needs the press held, not handed to the browser
+     as a scroll or a long-press menu — none, so pointer events fire
+     for the whole press and release. */
+  touch-action: none;
   cursor: pointer;
   /* Mobile browsers paint a translucent blue tap highlight over the
      tapped element — on a board-sized canvas the whole board flashes
