@@ -5,9 +5,9 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=72';
-import { sizeWord } from './factory-size.js?v=72';
-import { darken, lighten } from './factory-color.js?v=72';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=73';
+import { sizeWord } from './factory-size.js?v=73';
+import { darken, lighten } from './factory-color.js?v=73';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';

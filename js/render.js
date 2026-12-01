@@ -120,8 +120,8 @@
 //     level JSONs carry no colour, so one blue for now).
 //   - EndPoint prefab is white hex-outline segments: the safe zone is a
 //     white hex outline, with the small green waypoint diamond inside it.
-import { T } from './types.js?v=72';
-import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=72';
+import { T } from './types.js?v=73';
+import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=73';
 
 // CollectableBase explosion (Unity): on pickup the 6 hex segments fly
 // apart in six directions — easeOutQuad over 1s (ExplodeTweenType 2),
@@ -1082,7 +1082,7 @@ export class Renderer {
     const ctx = this.ctx;
     this.circle(cx, cy, s * 0.375, '#44d6a0');
     ctx.fillStyle = '#fff';
-    ctx.font = `bold ${Math.round(s * 0.45)}px sans-serif`;
+    ctx.font = `bold ${Math.round(s * 0.45)}px 'Baloo Bhaina 2', sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(num), cx, cy + 1);
@@ -1097,7 +1097,7 @@ export class Renderer {
     ctx.arc(x, y, s * 0.4, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = '#fff';
-    ctx.font = `bold ${Math.round(s * 0.42)}px sans-serif`;
+    ctx.font = `bold ${Math.round(s * 0.42)}px 'Baloo Bhaina 2', sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('◷', x, y + 1);
@@ -1120,7 +1120,7 @@ export class Renderer {
     }
     if (ch.sleeping) {
       ctx.fillStyle = '#fff';
-      ctx.font = `bold ${Math.round(s * 0.5)}px sans-serif`;
+      ctx.font = `bold ${Math.round(s * 0.5)}px 'Baloo Bhaina 2', sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('z', x + r * 0.65, y - r * 0.65);

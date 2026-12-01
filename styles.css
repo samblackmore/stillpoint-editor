@@ -40,7 +40,11 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: "Optimistic AI VF", system-ui, -apple-system, sans-serif;
+  /* The UI font is Unity's own — Baloo Bhaina (Google Fonts,
+     'Baloo Bhaina 2', weights 400–800), the font all 80 UI Text
+     components in MainGame.unity use (Sam, Nov 30). The system stack
+     is the fallback if the webfont doesn't load. */
+  font-family: 'Baloo Bhaina 2', "Optimistic AI VF", system-ui, -apple-system, sans-serif;
   font-size: 16px;
   line-height: 1.45;
   /* The game screen fills the viewport: header on top, the rest is game. */
