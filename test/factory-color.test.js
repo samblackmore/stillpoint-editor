@@ -1,29 +1,38 @@
-// Headless tests for the factory dark colour (Sam, Nov 30).
+// Headless tests for the factory relative shades (Sam, Nov 30).
 // Run: node --test test/  (or npm test)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { darkenToBlack } from '../js/factory-color.js';
+import { darken, lighten } from '../js/factory-color.js';
 
-test('0.8 of the way to black means each channel times 0.2', () => {
-  // Friends/Waypoints blue #567AA1 (86, 122, 161) → (17, 24, 32).
-  assert.equal(darkenToBlack('#567AA1'), '#111820');
-  // Ordered purple #8F78AF (143, 120, 175) → (29, 24, 35).
-  assert.equal(darkenToBlack('#8F78AF'), '#1d1823');
-  // White 0.8 to black is 51 per channel.
-  assert.equal(darkenToBlack('#ffffff'), '#333333');
-  // Black stays black.
-  assert.equal(darkenToBlack('#000000'), '#000000');
+// The card uses 40% in each direction (top of Sam's 30–40% band —
+// it gives the best contrast in the band).
+const X = 0.4;
+
+test('darken moves each channel toward black by the fraction', () => {
+  // Friends blue #567AA1 (86, 122, 161) × 0.6 → (52, 73, 97).
+  assert.equal(darken('#567AA1', X), '#344961');
+  // Ordered purple #8F78AF (143, 120, 175) × 0.6 → (86, 72, 105).
+  assert.equal(darken('#8F78AF', X), '#564869');
+  // 0 means unchanged, 1 means black.
+  assert.equal(darken('#567AA1', 0), '#567aa1');
+  assert.equal(darken('#567AA1', 1), '#000000');
 });
 
-test('it accepts a hex without the # and falls back to black for junk', () => {
-  assert.equal(darkenToBlack('567AA1'), '#111820');
-  assert.equal(darkenToBlack('not-a-colour'), '#000000');
-  assert.equal(darkenToBlack(''), '#000000');
+test('lighten moves each channel toward white by the fraction', () => {
+  // Friends blue #567AA1 → (86 + 0.4×169, 122 + 0.4×133, 161 + 0.4×94).
+  assert.equal(lighten('#567AA1', X), '#9aafc7');
+  // Ordered purple #8F78AF → (143 + 0.4×112, 120 + 0.4×135, 175 + 0.4×80).
+  assert.equal(lighten('#8F78AF', X), '#bcaecf');
+  // 0 means unchanged, 1 means white.
+  assert.equal(lighten('#567AA1', 0), '#567aa1');
+  assert.equal(lighten('#567AA1', 1), '#ffffff');
 });
 
-test('the amount is the fraction of the way to black', () => {
-  // Halfway to black from white is 128 per channel (0x80).
-  assert.equal(darkenToBlack('#ffffff', 0.5), '#808080');
-  // 0 means unchanged.
-  assert.equal(darkenToBlack('#567AA1', 0), '#567aa1');
+test('it accepts a hex without the # and falls back for junk', () => {
+  assert.equal(darken('567AA1', X), '#344961');
+  assert.equal(lighten('567AA1', X), '#9aafc7');
+  assert.equal(darken('not-a-colour', X), '#000000');
+  assert.equal(lighten('not-a-colour', X), '#ffffff');
+  assert.equal(darken('', X), '#000000');
+  assert.equal(lighten('', X), '#ffffff');
 });
