@@ -1,11 +1,11 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-commit / hold-to-preview input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=76';
-import { Renderer } from './render.js?v=76';
-import { parseLevel } from './levels.js?v=76';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=76';
-import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=76';
-import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=76';
+import { Game } from './engine.js?v=77';
+import { Renderer } from './render.js?v=77';
+import { parseLevel } from './levels.js?v=77';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=77';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=77';
+import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=77';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -81,11 +81,13 @@ function renderCrumbs(meta) {
     // The seed crumb is the regenerate control (Sam, Nov 30): tapping
     // the level you're on rolls a fresh level from the same factory
     // (a new seed), instead of replaying this one — Restart already
-    // does that. The factory crumb does the same.
+    // does that. The factory-name crumb goes to the factory's own
+    // page instead (Sam, Dec 1), where the editor and the play
+    // buttons live.
     const regenTitle = 'Tap to generate a new level from this factory';
     if (meta.factory) {
       crumbs += sep + link('factories.html', 'Factories')
-        + sep + link(`?random&factory=${encodeURIComponent(meta.factory)}`, shortFactoryName(meta.factoryName || meta.factory))
+        + sep + link(`factory.html?id=${encodeURIComponent(meta.factory)}`, shortFactoryName(meta.factoryName || meta.factory))
         + sep + `<a href="?random&amp;factory=${encodeURIComponent(meta.factory)}" class="crumb" title="${regenTitle}">${escapeHtml(`seed ${meta.seed}`)}</a>`;
     } else {
       crumbs += sep + link('?random', 'Random') + sep + `<a href="?random" class="crumb" title="Tap to generate a new level">${escapeHtml(`seed ${meta.seed}`)}</a>`;

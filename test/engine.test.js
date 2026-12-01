@@ -824,6 +824,21 @@ test('a bare ?random puts the rolled seed in the URL', () => {
     'the rolled seed is written into the URL');
 });
 
+test('the factory-name breadcrumb opens the factory page', () => {
+  // Sam, Dec 1: on a factory level, tapping the factory name in the
+  // breadcrumb (⌂ › Factories › Friends › seed N) goes to the
+  // factory's own page, where the editor and play buttons live — it
+  // no longer regenerates a level (the seed crumb still does that).
+  const app = readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+  const crumbs = app.slice(app.indexOf('function renderCrumbs'), app.indexOf('function renderCrumbs') + 2500);
+  assert.ok(crumbs.includes('factory.html?id=${encodeURIComponent(meta.factory)}'),
+    'the factory-name crumb links to factory.html?id=…');
+  assert.ok(!crumbs.includes('link(`?random&factory=${encodeURIComponent(meta.factory)}`, shortFactoryName'),
+    'the factory-name crumb no longer regenerates a level');
+  assert.ok(crumbs.includes('?random&amp;factory=${encodeURIComponent(meta.factory)}'),
+    'the seed crumb still regenerates from the same factory');
+});
+
 // ---------- diamond sparkle + safe/caught indicators (v43) ----------
 
 test('a diamond pickup sparks when the slide lands, not at the turn start', () => {

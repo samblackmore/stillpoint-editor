@@ -7,9 +7,9 @@
 // around the seeds. Everything else is placed by rejection sampling with
 // minimum-separation rules (LayoutCells), retrying the whole level up to
 // 100 times when a placement fails.
-import { T } from './types.js?v=76';
-import { RNG } from './rng.js?v=76';
-import { Nav, ORIENTATION, neighbours } from './nav.js?v=76';
+import { T } from './types.js?v=77';
+import { RNG } from './rng.js?v=77';
+import { Nav, ORIENTATION, neighbours } from './nav.js?v=77';
 
 const DENSITY = { VerySparse: 1.5, Sparse: 1.3, Normal: 1, Dense: 0.75 };
 
