@@ -1,11 +1,11 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-commit / hold-to-preview input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=63';
-import { Renderer } from './render.js?v=63';
-import { parseLevel } from './levels.js?v=63';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=63';
-import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=63';
-import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=63';
+import { Game } from './engine.js?v=64';
+import { Renderer } from './render.js?v=64';
+import { parseLevel } from './levels.js?v=64';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=64';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=64';
+import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=64';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -423,12 +423,20 @@ function saveCurrentLevel() {
   // banner stays put and the filled bookmark is the feedback.
   // saveFlashUntil keeps updateHUD from clearing it when the path
   // reveal finishes (the v60 check never saw the message for this).
+  // The banner needs the .info class to be visible at all — the plain
+  // .banner is display:none, which is why the v62 check still never
+  // saw it even after the v61 timing fix.
   if (game.status === 'playing') {
     const banner = $('statusBanner');
     saveFlashUntil = Date.now() + 2000;
-    banner.className = 'banner';
+    banner.className = 'banner info';
     banner.textContent = 'Saved to your collection ✓';
-    setTimeout(() => { if (banner.textContent === 'Saved to your collection ✓') banner.textContent = ''; }, 2000);
+    setTimeout(() => {
+      if (banner.textContent === 'Saved to your collection ✓') {
+        banner.className = 'banner';
+        banner.textContent = '';
+      }
+    }, 2000);
   }
 }
 
