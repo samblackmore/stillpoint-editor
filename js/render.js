@@ -120,8 +120,8 @@
 //     level JSONs carry no colour, so one blue for now).
 //   - EndPoint prefab is white hex-outline segments: the safe zone is a
 //     white hex outline, with the small green waypoint diamond inside it.
-import { T } from './types.js?v=80';
-import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=80';
+import { T } from './types.js?v=81';
+import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=81';
 
 // CollectableBase explosion (Unity): on pickup the 6 hex segments fly
 // apart in six directions — easeOutQuad over 1s (ExplodeTweenType 2),
@@ -145,12 +145,17 @@ const EXPLODE_MS = 1000;
 // itself stays drawn until the character lands (see drawSparkles),
 // so the pickup reads as one moment, not a vanish-then-wait.
 const SPARKLE_COUNT = 6;
-const SPARKLE_CLOUD_R = 1.125; // cloud radius, in hex radii (s) — the
-// player is a circle of radius 0.75s, so a 0.6s cloud sat entirely
-// behind it and only peeked out at the edges. 1.125s is the player's
-// radius plus 25% of its diameter (0.75 + 0.375), so the cloud
-// spreads past the player and reads as an airy ring around it
-// instead of overlapping it (Sam, Dec 1).
+const SPARKLE_CLOUD_INNER_R = 0.85; // cloud inner radius, in hex radii
+// (s) — the particles live in a ring around the player, not a disc:
+// the player is a circle of radius 0.75s, and a disc cloud still
+// puts ~44% of the particles inside it, hidden behind the player
+// (Sam, Dec 1 — still seeing them behind the player in v80). The
+// ring starts just outside the player's edge so every particle is
+// around the player, none behind it.
+const SPARKLE_CLOUD_R = 1.125; // cloud outer radius, in hex radii (s)
+// — the player's radius plus 25% of its diameter (0.75 + 0.375), so
+// the cloud spreads past the player and reads as an airy ring
+// around it instead of overlapping it (Sam, Dec 1).
 const SPARKLE_DRIFT = 0.25; // drift speed, units/s (1 unit = one hex radius s)
 const SPARKLE_SIZE_K = 0.7; // diamond k for a 0.5-unit particle
 const SPARKLE_LIFE_MS = 1000; // base lifetime; each particle rolls 0.7–1.3x
@@ -589,12 +594,12 @@ export class Renderer {
     }
 
     // A diamond being picked up: the engine deletes it from game.items
-    // the moment the turn is committed, but the character hasn't landed
-    // on it yet — so keep it drawn until its slide lands (fx.at, the
-    // character's own stagger delay + snap), and only then let the
-    // sparkles take over. Otherwise the diamond vanishes 565ms before
-    // the character arrives and the sparkles read as late (Sam, Dec 1).
-    // The order number rides along in the fx so it stays put too.
+    // the moment the turn is committed, but the sparkle doesn't appear
+    // until this character's slide starts (fx.at — its stagger delay),
+    // so keep it drawn until then. Otherwise the diamond would vanish
+    // before the character even starts moving and the sparkles would
+    // read as late (Sam, Dec 1). The order number rides along in the
+    // fx so it stays put too.
     for (const fx of game.sparkleFx || []) {
       if (wallNow >= fx.at) continue;
       const x = this.cellCenterX(fx.row, fx.col);
@@ -968,14 +973,15 @@ export class Renderer {
   }
 
   // Diamond pickup sparkle: a small cloud of green diamonds that
-  // appears the moment a character lands on a diamond. The 6
-  // particles start already spread in a cloud around the pickup
-  // cell (not zooming out from the middle), each drifting very
-  // slowly in a random direction so the cloud keeps its shape, and
-  // each fading + shrinking away on its own slightly randomised
-  // lifetime so they don't all pop out at once. Built once per
-  // pickup (like the explosions) so a re-render doesn't re-roll
-  // the cloud.
+  // appears the moment a character starts sliding onto a diamond.
+  // The 6 particles start already spread in a ring around the
+  // pickup cell (not zooming out from the middle, and not behind
+  // the player — the ring starts just outside the player's edge),
+  // each drifting very slowly in a random direction so the cloud
+  // keeps its shape, and each fading + shrinking away on its own
+  // slightly randomised lifetime so they don't all pop out at once.
+  // Built once per pickup (like the explosions) so a re-render
+  // doesn't re-roll the cloud.
   drawSparkles(game, now) {
     const s = this.size;
     for (const fx of game.sparkleFx || []) {
@@ -987,10 +993,16 @@ export class Renderer {
           y: this.cellCenterY(fx.row),
           at: fx.at,
           parts: Array.from({ length: SPARKLE_COUNT }, () => {
-            // A uniform random point in the cloud disc (sqrt keeps the
-            // density even, not bunched at the centre).
+            // A uniform random point in the cloud ring around the
+            // player (sqrt keeps the density even across the ring's
+            // area, not bunched at the inner edge). The ring starts
+            // just outside the player's edge, so no particle sits
+            // behind the player.
             const angle = Math.random() * Math.PI * 2;
-            const r = Math.sqrt(Math.random()) * SPARKLE_CLOUD_R;
+            const r = Math.sqrt(
+              SPARKLE_CLOUD_INNER_R * SPARKLE_CLOUD_INNER_R
+              + Math.random() * (SPARKLE_CLOUD_R * SPARKLE_CLOUD_R
+                - SPARKLE_CLOUD_INNER_R * SPARKLE_CLOUD_INNER_R));
             return {
               ox: Math.cos(angle) * r,
               oy: Math.sin(angle) * r,
