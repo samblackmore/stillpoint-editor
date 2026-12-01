@@ -335,14 +335,6 @@ main {
 }
 .icon-btn:hover { color: var(--ink); border-color: var(--accent-dark); }
 
-.factory-color {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--fc, #5f869f);
-  flex-shrink: 0;
-}
-
 /* Factory features on the list cards: a two-column vertical list of
    icon + value, no chip pills. The icons stay big (28px) but the
    value text is the same size as the card title (17px) in a regular
@@ -372,9 +364,6 @@ main {
 }
 
 .factory-feature span { display: block; }
-
-.factory-actions { margin-top: auto; padding-top: 4px; display: flex; gap: 8px; align-items: center; }
-.factory-actions .btn { padding: 6px 14px; font-size: 13px; }
 
 .factory-note { margin: 0; font-size: 13px; color: var(--muted); }
 

@@ -5,8 +5,8 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=67';
-import { sizeWord } from './factory-size.js?v=67';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=68';
+import { sizeWord } from './factory-size.js?v=68';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -94,9 +94,12 @@ function featuresFor(s) {
 }
 
 // The card name opens the factory's own page (editable there, with
-// the play buttons); Generate plays a level straight away. The title
-// is the short name (no "Stage N — " prefix) and there is no
-// description line — just the feature list (Sam, Nov 30).
+// the play buttons — Generate lives there now, not on the card),
+// and the card's background IS the factory's own colour (Sam, Nov
+// 30). The title is the short name (no "Stage N — " prefix) and
+// there is no description line — just the feature list. The colour
+// dot is gone: it would be invisible against a card of the same
+// colour. A non-generatable factory still gets its note.
 function cardHtml(factory, { edited = false, custom = false } = {}) {
   const s = factory.settings;
   const badges = [];
@@ -105,9 +108,9 @@ function cardHtml(factory, { edited = false, custom = false } = {}) {
   if (factory.generatable === false) badges.push('<span class="tag-dead">not generatable</span>');
   const actions = factory.generatable === false
     ? `<p class="factory-note">${escapeHtml((factory.gaps && factory.gaps[0]) || 'Not generatable.')}</p>`
-    : `<div class="factory-actions"><a class="btn primary" href="index.html?random&amp;factory=${encodeURIComponent(factory.id)}">Generate →</a></div>`;
-  return `<article class="factory-card">
-    <h3><span class="factory-color" style="--fc:${escapeHtml(factory.color || '#5F869F')}"></span><a href="factory.html?id=${encodeURIComponent(factory.id)}">${escapeHtml(shortName(factory.name))}</a>${badges.join('')}</h3>
+    : '';
+  return `<article class="factory-card" style="background-color: ${escapeHtml(factory.color || '#5F869F')}">
+    <h3><a href="factory.html?id=${encodeURIComponent(factory.id)}">${escapeHtml(shortName(factory.name))}</a>${badges.join('')}</h3>
     <div class="factory-features">${featuresFor(s)}</div>
     ${actions}
   </article>`;
