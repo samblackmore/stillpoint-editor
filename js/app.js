@@ -1,11 +1,11 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-commit / hold-to-preview input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=60';
-import { Renderer } from './render.js?v=60';
-import { parseLevel } from './levels.js?v=60';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=60';
-import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=60';
-import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=60';
+import { Game } from './engine.js?v=61';
+import { Renderer } from './render.js?v=61';
+import { parseLevel } from './levels.js?v=61';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=61';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=61';
+import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=61';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -24,6 +24,11 @@ let game = null;
 let renderer = null;
 let currentMeta = null; // {id, name, kind}
 let rafId = null;
+// The save flash: when a level is saved, the banner shows "Saved to
+// your collection ✓" for 2s. updateHUD would clear it the moment the
+// path reveal finished, so it remembers the deadline and leaves the
+// banner alone until then.
+let saveFlashUntil = 0;
 // The finish flag's in-flight timer (null when no multi-turn run is
 // active). While set, the other game buttons and board taps are locked.
 let finishTimer = null;
@@ -241,7 +246,9 @@ function updateHUD() {
   } else if (game.status === 'lost') {
     banner.className = 'banner lose';
     banner.textContent = `💥 ${game.loseReason || 'Level failed.'} Try rewinding a turn or restarting.`;
-  } else {
+  } else if (Date.now() >= saveFlashUntil) {
+    // Playing, and no save flash is showing — clear the banner. While
+    // the save flash is up (2s after a save), leave it alone.
     banner.className = 'banner';
     banner.textContent = '';
   }
@@ -409,8 +416,11 @@ function saveCurrentLevel() {
   updateSaveBtn();
   // Brief confirmation in the banner while playing; on a win the win
   // banner stays put and the filled bookmark is the feedback.
+  // saveFlashUntil keeps updateHUD from clearing it when the path
+  // reveal finishes (the v60 check never saw the message for this).
   if (game.status === 'playing') {
     const banner = $('statusBanner');
+    saveFlashUntil = Date.now() + 2000;
     banner.className = 'banner';
     banner.textContent = 'Saved to your collection ✓';
     setTimeout(() => { if (banner.textContent === 'Saved to your collection ✓') banner.textContent = ''; }, 2000);
