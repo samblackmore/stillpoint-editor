@@ -5,8 +5,8 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=68';
-import { sizeWord } from './factory-size.js?v=68';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=69';
+import { sizeWord } from './factory-size.js?v=69';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -66,30 +66,37 @@ function featuresFor(s) {
   // it's guaranteed and gets just the name. A thing with max 0 isn't
   // shown at all. The grid size and player count aren't things, so
   // they aren't listed either — they're on the factory page.
-  const maybe = (range, name, icon, label) => {
+  //
+  // The two columns are split by kind (Sam, Nov 30): the LEFT column
+  // holds level-related things — the size word, the survival
+  // objective, the ordered rule, the edge border, the pin edges —
+  // and the RIGHT column holds in-game types — the things that spawn
+  // on the board (enemies, waypoints, lures, diamonds, walls). The
+  // column is a class on each feature; the grid places them.
+  const maybe = (range, name, icon, label, column) => {
     if (!range || range.max <= 0) return;
     const text = range.min > 0 ? name : `${name} (?)`;
-    features.push(`<div class="factory-feature" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></div>`);
+    features.push(`<div class="factory-feature ${column}" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></div>`);
   };
-  const fixed = (icon, text, label) =>
-    features.push(`<div class="factory-feature" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></div>`);
-  // The board size, as one word — first in the list, since it's the
-  // board itself (Sam, Nov 30).
-  fixed(ICONS.grid(), sizeWord(s.width, s.height), `Board size: ${sizeWord(s.width, s.height)}`);
-  maybe(s.enemyCount, 'Enemies', ICONS.circle('#f57a81'), 'Enemies');
-  // Endpoints are the waypoints in play (Sam calls them waypoints).
-  maybe(s.endPoints, 'Waypoints', ICONS.hexRing('#44d6a0'), 'Waypoints');
-  maybe(s.lures, 'Lures', ICONS.hexRing('#f57a81'), 'Lures');
-  maybe(s.collectables, 'Diamonds', ICONS.diamond(), 'Diamonds');
-  maybe(s.wallSeedCount, 'Walls', ICONS.wall(), 'Walls');
-  maybe(s.survivalTurnCount, 'Survival', ICONS.clock(), 'Survive that many turns');
-  if (s.orderObjective) fixed(ICONS.order(), 'Ordered', 'Diamonds must be collected in order');
+  const fixed = (icon, text, label, column) =>
+    features.push(`<div class="factory-feature ${column}" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></div>`);
+  // Left column: level-related.
+  fixed(ICONS.grid(), sizeWord(s.width, s.height), `Board size: ${sizeWord(s.width, s.height)}`, 'level');
+  maybe(s.survivalTurnCount, 'Survival', ICONS.clock(), 'Survive that many turns', 'level');
+  if (s.orderObjective) fixed(ICONS.order(), 'Ordered', 'Diamonds must be collected in order', 'level');
   if (s.edgeTop || s.edgeBottom || s.edgeLeft || s.edgeRight) {
-    fixed(ICONS.edge(), 'Edge border', 'The board is ringed with edge cells');
+    fixed(ICONS.edge(), 'Edge border', 'The board is ringed with edge cells', 'level');
   }
   if (s.pinEdges && s.pinEdges !== 'bottom') {
-    fixed(ICONS.edge(), `Pins: ${s.pinEdges}`, `Pin edges: ${s.pinEdges}`);
+    fixed(ICONS.edge(), `Pins: ${s.pinEdges}`, `Pin edges: ${s.pinEdges}`, 'level');
   }
+  // Right column: in-game types.
+  maybe(s.enemyCount, 'Enemies', ICONS.circle('#f57a81'), 'Enemies', 'in-game');
+  // Endpoints are the waypoints in play (Sam calls them waypoints).
+  maybe(s.endPoints, 'Waypoints', ICONS.hexRing('#44d6a0'), 'Waypoints', 'in-game');
+  maybe(s.lures, 'Lures', ICONS.hexRing('#f57a81'), 'Lures', 'in-game');
+  maybe(s.collectables, 'Diamonds', ICONS.diamond(), 'Diamonds', 'in-game');
+  maybe(s.wallSeedCount, 'Walls', ICONS.wall(), 'Walls', 'in-game');
   return features.join('');
 }
 
