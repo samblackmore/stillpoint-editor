@@ -20,8 +20,8 @@
 //     a player ending a turn next to one dies.
 //   - No flood spreading when a character has no path; it simply stays put.
 //   - No fog: the whole board is visible.
-import { T, RULES, ITEM_TYPES, STATIC_ITEM_TYPES, CHARACTER_KINDS } from './types.js?v=78';
-import { Nav, ORIENTATION } from './nav.js?v=78';
+import { T, RULES, ITEM_TYPES, STATIC_ITEM_TYPES, CHARACTER_KINDS } from './types.js?v=79';
+import { Nav, ORIENTATION } from './nav.js?v=79';
 
 // Unity turn animation (UnitController + Character.AnimateMove): the
 // first character starts at once (MoveDelayInitial 0), each next
@@ -505,11 +505,17 @@ export class Game {
       // A diamond is an Item in Unity, so it just vanishes — but it
       // spawns its Sparkle prefab on pickup. Same timing as the
       // explosions: when the character's slide lands on the cell.
+      // The order number rides along so the renderer can keep the
+      // diamond (and its number) drawn until then — the item is
+      // deleted from the board at once, so without this the diamond
+      // would vanish the moment the turn is committed, 565ms before
+      // the character even lands on it (Sam, Dec 1).
       if (item.type === T.COLLECTABLE) {
         this.sparkleFx.push({
           id: this.sparkleSeq++,
           row: mover.row,
           col: mover.col,
+          order: item.order ?? null,
           at: this.movePlanAt + delay + slideMs,
         });
       }

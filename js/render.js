@@ -120,8 +120,8 @@
 //     level JSONs carry no colour, so one blue for now).
 //   - EndPoint prefab is white hex-outline segments: the safe zone is a
 //     white hex outline, with the small green waypoint diamond inside it.
-import { T } from './types.js?v=78';
-import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=78';
+import { T } from './types.js?v=79';
+import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=79';
 
 // CollectableBase explosion (Unity): on pickup the 6 hex segments fly
 // apart in six directions — easeOutQuad over 1s (ExplodeTweenType 2),
@@ -134,16 +134,21 @@ import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=78';
 const EXPLODE_DIRS = [[0.7, -0.7], [1, 0], [0.7, 0.7], [-0.7, 0.7], [-1, 0], [-0.7, -0.7]];
 const EXPLODE_MS = 1000;
 
-// Diamond pickup sparkle (Resources/Sparkle.prefab): one burst of 30
-// particles at pickup, startSpeed 2 units/s, startSize 0.5, lifetime
-// 1s, no gravity, no colour-over-lifetime. The emitter's shape is a
-// 25° cone, but Sam asked for random directions, so the port sprays
-// them in every direction. The port fades them out linearly; Unity
-// just pops them at 1s.
-const SPARKLE_COUNT = 30;
-const SPARKLE_SPEED = 2; // units/s (1 unit = one hex radius s here)
+// Diamond pickup sparkle (Resources/Sparkle.prefab): a small cloud
+// of particles that appears at pickup. Unity's is a burst of 30 at
+// speed 2, but Sam (Dec 1) reads the live effect as a minimal cloud
+// of five or six — so the port spawns 6, already spread in a cloud
+// around the pickup cell (not zooming out from the middle), each
+// drifting very slowly in a random direction so the cloud keeps its
+// shape, and each fading + shrinking away on its own slightly
+// randomised lifetime so they don't all pop out at once. The diamond
+// itself stays drawn until the character lands (see drawSparkles),
+// so the pickup reads as one moment, not a vanish-then-wait.
+const SPARKLE_COUNT = 6;
+const SPARKLE_CLOUD_R = 0.6; // cloud radius, in hex radii (s)
+const SPARKLE_DRIFT = 0.25; // drift speed, units/s (1 unit = one hex radius s)
 const SPARKLE_SIZE_K = 0.7; // diamond k for a 0.5-unit particle
-const SPARKLE_LIFE_MS = 1000;
+const SPARKLE_LIFE_MS = 1000; // base lifetime; each particle rolls 0.7–1.3x
 
 // Safe/caught indicator (UnitController.CreateIndicator): the hexagon
 // scales in from 0 at the arrival, then Flashes alpha 0.2 <-> 0.5 on a
@@ -578,6 +583,24 @@ export class Renderer {
       else if (type === T.OLDTIMER) this.drawOldTimer(x, y, s);
     }
 
+    // A diamond being picked up: the engine deletes it from game.items
+    // the moment the turn is committed, but the character hasn't landed
+    // on it yet — so keep it drawn until its slide lands (fx.at, the
+    // character's own stagger delay + snap), and only then let the
+    // sparkles take over. Otherwise the diamond vanishes 565ms before
+    // the character arrives and the sparkles read as late (Sam, Dec 1).
+    // The order number rides along in the fx so it stays put too.
+    for (const fx of game.sparkleFx || []) {
+      if (wallNow >= fx.at) continue;
+      const x = this.cellCenterX(fx.row, fx.col);
+      const y = this.cellCenterY(fx.row);
+      this.drawDiamond(x, y, 1.5, COLORS.collectable);
+      if (!game.collectOrderFailed && fx.order !== null && fx.order !== undefined) {
+        const num = game.collectOrderNumber(fx.order);
+        if (num !== null) this.drawOrderNumber(x - s * 0.3, y + s * 0.3, s, num);
+      }
+    }
+
     // Paths (under the characters). Unity draws a ribbon in the
     // character's colour at alpha 0.3 (Character.cs, widthMultiplier 1.1)
     // plus a chain of dots that shrink 0.05/step and fade along the path
@@ -939,41 +962,67 @@ export class Renderer {
     }
   }
 
-  // Diamond pickup sparkle: one burst of small green diamonds that fly
-  // out in random directions at constant speed (no gravity) and fade
-  // out over their 1s lifetime. Built once per pickup (like the
-  // explosions) so a re-render doesn't re-roll the directions.
+  // Diamond pickup sparkle: a small cloud of green diamonds that
+  // appears the moment a character lands on a diamond. The 6
+  // particles start already spread in a cloud around the pickup
+  // cell (not zooming out from the middle), each drifting very
+  // slowly in a random direction so the cloud keeps its shape, and
+  // each fading + shrinking away on its own slightly randomised
+  // lifetime so they don't all pop out at once. Built once per
+  // pickup (like the explosions) so a re-render doesn't re-roll
+  // the cloud.
   drawSparkles(game, now) {
     const s = this.size;
     for (const fx of game.sparkleFx || []) {
-      if (now < fx.at || now > fx.at + SPARKLE_LIFE_MS) continue;
+      if (now < fx.at) continue;
       let sp = this.sparkles.get(fx.id);
       if (!sp) {
         sp = {
           x: this.cellCenterX(fx.row, fx.col),
           y: this.cellCenterY(fx.row),
           at: fx.at,
-          parts: Array.from({ length: SPARKLE_COUNT }, () => ({
-            angle: Math.random() * Math.PI * 2,
-            // A little size jitter so the cloud doesn't read as uniform.
-            k: SPARKLE_SIZE_K * (0.8 + Math.random() * 0.4),
-          })),
+          parts: Array.from({ length: SPARKLE_COUNT }, () => {
+            // A uniform random point in the cloud disc (sqrt keeps the
+            // density even, not bunched at the centre).
+            const angle = Math.random() * Math.PI * 2;
+            const r = Math.sqrt(Math.random()) * SPARKLE_CLOUD_R;
+            return {
+              ox: Math.cos(angle) * r,
+              oy: Math.sin(angle) * r,
+              driftAngle: Math.random() * Math.PI * 2,
+              // A little speed jitter so the cloud doesn't drift as one.
+              driftSpeed: SPARKLE_DRIFT * (0.6 + Math.random() * 0.8),
+              // A little size jitter so the cloud doesn't read as uniform.
+              k: SPARKLE_SIZE_K * (0.8 + Math.random() * 0.4),
+              // Each particle gets its own lifetime (0.7–1.3x base) so
+              // they disappear at different times.
+              lifeMs: SPARKLE_LIFE_MS * (0.7 + Math.random() * 0.6),
+            };
+          }),
         };
         this.sparkles.set(fx.id, sp);
       }
+      const maxLife = Math.max(...sp.parts.map((p) => p.lifeMs));
+      if (now > sp.at + maxLife) continue;
       for (const p of sp.parts) {
-        const age = (now - sp.at) / 1000; // seconds
-        const d = SPARKLE_SPEED * s * age;
-        const x = sp.x + Math.cos(p.angle) * d;
-        const y = sp.y + Math.sin(p.angle) * d;
-        const alpha = 1 - age / (SPARKLE_LIFE_MS / 1000);
-        if (alpha <= 0.01) continue;
+        const ageMs = now - sp.at;
+        if (ageMs >= p.lifeMs) continue;
+        const age = ageMs / 1000; // seconds
+        const drift = p.driftSpeed * s * age;
+        const x = sp.x + p.ox * s + Math.cos(p.driftAngle) * drift;
+        const y = sp.y + p.oy * s + Math.sin(p.driftAngle) * drift;
+        // Fade out and shrink to nothing over this particle's own life.
+        const t = ageMs / p.lifeMs;
+        const alpha = 1 - t;
+        const k = p.k * (1 - t);
+        if (alpha <= 0.01 || k <= 0.01) continue;
         // Diamond green (PastelGreen #44d6a0), same as the diamond itself.
-        this.drawDiamond(x, y, p.k, hexA('#44d6a0', alpha.toFixed(3)));
+        this.drawDiamond(x, y, k, hexA('#44d6a0', alpha.toFixed(3)));
       }
     }
     for (const [id, sp] of this.sparkles) {
-      if (now > sp.at + SPARKLE_LIFE_MS + 500) this.sparkles.delete(id);
+      const maxLife = Math.max(...sp.parts.map((p) => p.lifeMs));
+      if (now > sp.at + maxLife + 500) this.sparkles.delete(id);
     }
   }
 

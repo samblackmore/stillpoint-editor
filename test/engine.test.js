@@ -852,6 +852,9 @@ test('a diamond pickup sparks when the slide lands, not at the turn start', () =
   const t0 = game.movePlanAt;
   assert.equal(game.sparkleFx.length, 1);
   assert.equal(game.sparkleFx[0].at, t0 + MOVE_SNAP_MS);
+  // The sparkle carries the diamond's order so the renderer can keep
+  // the number drawn until the character lands (Sam, Dec 1).
+  assert.equal(game.sparkleFx[0].order, 0);
   // The diamond is gone and counted, and the sparkle clears on undo.
   assert.equal(game.collected[T.COLLECTABLE], 1);
   game.rewind();
@@ -884,10 +887,21 @@ test('a player reaching a pin is safe, and a lure catch is caught, at the landin
 
 test('the renderer draws sparkles and safe/caught hexes, and game text is not selectable', () => {
   const render = readFileSync(path.join(ROOT, 'js/render.js'), 'utf8');
-  assert.ok(render.includes('SPARKLE_COUNT = 30'), 'the burst is 30 particles');
-  assert.ok(render.includes('SPARKLE_SPEED = 2'), 'the speed is Unity startSpeed 2');
-  assert.ok(render.includes('SPARKLE_LIFE_MS = 1000'), 'the lifetime is 1s');
+  // Sam, Dec 1: a minimal cloud of 6, already spread around the pickup
+  // cell, drifting very slowly so the cloud keeps its shape, each
+  // particle fading + shrinking away on its own randomised lifetime.
+  assert.ok(render.includes('SPARKLE_COUNT = 6'), 'the cloud is 6 particles, not 30');
+  assert.ok(render.includes('SPARKLE_CLOUD_R = 0.6'), 'the cloud starts spread around the cell');
+  assert.ok(render.includes('SPARKLE_DRIFT = 0.25'), 'the drift is very slow');
+  assert.ok(render.includes('lifeMs: SPARKLE_LIFE_MS * (0.7 + Math.random() * 0.6)'),
+    'each particle rolls its own lifetime');
+  assert.ok(render.includes('SPARKLE_LIFE_MS = 1000'), 'the base lifetime is 1s');
   assert.ok(render.includes('drawSparkles(game, wallNow)'), 'sparkles are drawn');
+  // The diamond stays drawn until the character lands on it (Sam, Dec 1):
+  // the engine deletes it at once, so without this it would vanish 565ms
+  // before the character arrives and the sparkles would read as late.
+  assert.ok(render.includes('for (const fx of game.sparkleFx || []) {\n      if (wallNow >= fx.at) continue;'),
+    'a diamond being picked up stays drawn until its slide lands');
   assert.ok(render.includes('drawIndicators(game, wallNow)'), 'indicators are drawn');
   assert.ok(render.includes('0.2 + 0.3 * flashTri(now, 1)'),
     'the hex pulses alpha 0.2 <-> 0.5 on a 1s leg');
