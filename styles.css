@@ -243,6 +243,22 @@ main {
 .factory-form .radio-group-label { display: block; width: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-top: 4px; }
 .factory-form .radio-group-label:first-child { margin-top: 0; }
 
+/* Saved levels page: same layout as the Factories page. */
+#savedView {
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 12px 20px 60px;
+  overflow-y: auto;
+}
+
+#savedView .intro { color: var(--muted); font-size: 14px; margin: 6px 0 8px; }
+#savedView .foot { color: var(--muted); font-size: 13px; margin: 24px 0 0; }
+
+/* The save bookmark in the HUD: filled yellow once the current level
+   is in the collection (Sam, Nov 30). */
+#saveBtn.saved svg path { fill: #ffc700; stroke: #ffc700; }
+
 /* Factories page: one card per factory, with icon chips for what it
    contains. The grid is wider than the menu (1080px) so the cards
    have room to breathe. */

@@ -1,10 +1,10 @@
 // Level editor: paint cells on a hex grid, set objectives, export the same
 // JSON format the game (and Unity) loads. Playtest runs the draft in the
 // game via localStorage.
-import { T } from './types.js?v=59';
-import { Game } from './engine.js?v=59';
-import { Renderer } from './render.js?v=59';
-import { parseLevel, serializeLevel } from './levels.js?v=59';
+import { T } from './types.js?v=60';
+import { Game } from './engine.js?v=60';
+import { Renderer } from './render.js?v=60';
+import { parseLevel, serializeLevel } from './levels.js?v=60';
 
 const $ = (id) => document.getElementById(id);
 

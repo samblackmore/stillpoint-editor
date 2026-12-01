@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#4f6d82">
 <title>Stillpoint — HTML prototype</title>
-<link rel="stylesheet" href="styles.css?v=59">
+<link rel="stylesheet" href="styles.css?v=60">
 </head>
 <body>
 <header class="top" id="siteHeader">
@@ -28,6 +28,10 @@
       <a class="home-btn" href="factories.html">
         <span class="home-btn-title">Factories</span>
         <span class="home-btn-desc">Play a level from a chapter.</span>
+      </a>
+      <a class="home-btn" href="saved.html">
+        <span class="home-btn-title">Saved levels</span>
+        <span class="home-btn-desc">Your saved levels, with their scores.</span>
       </a>
       <a class="home-btn" href="editor.html">
         <span class="home-btn-title">Editor</span>
@@ -66,6 +70,7 @@
         <div class="hud-turn" id="turnLabel">Turn 0</div>
       </div>
       <div class="hud-buttons">
+        <button class="round-btn" id="saveBtn" title="Save this level" aria-label="Save this level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11V21L12 16.8 6.5 21Z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></button>
         <button class="round-btn" id="hintBtn" title="Show hints (H)" aria-label="Show hints"><svg viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="17.5" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">?</text></svg></button>
         <button class="round-btn" id="restartBtn" title="Restart level" aria-label="Restart level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5A7 7 0 1 1 7.05 7.55" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="butt"/><path d="M19.5 5.5L13.5 1.5 13.5 9.5Z" fill="#fff"/></svg></button>
       </div>
@@ -79,6 +84,6 @@
   </section>
 </main>
 
-<script type="module" src="js/app.js?v=59"></script>
+<script type="module" src="js/app.js?v=60"></script>
 </body>
 </html>

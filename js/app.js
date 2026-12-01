@@ -1,10 +1,11 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-commit / hold-to-preview input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=59';
-import { Renderer } from './render.js?v=59';
-import { parseLevel } from './levels.js?v=59';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=59';
-import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=59';
+import { Game } from './engine.js?v=60';
+import { Renderer } from './render.js?v=60';
+import { parseLevel } from './levels.js?v=60';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=60';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=60';
+import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=60';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -81,6 +82,9 @@ function renderCrumbs(meta) {
     }
   } else if (meta.kind === 'draft') {
     crumbs += sep + link('editor.html', 'Editor') + sep + current('Draft');
+  } else if (meta.kind === 'saved') {
+    crumbs += sep + link('saved.html', 'Saved')
+      + sep + current(meta.factoryName ? `${shortFactoryName(meta.factoryName)} · seed ${meta.seed}` : (meta.name || 'Saved level'));
   }
   nav.innerHTML = crumbs;
 }
@@ -241,6 +245,7 @@ function updateHUD() {
     banner.className = 'banner';
     banner.textContent = '';
   }
+  updateSaveBtn();
 }
 
 // The finish flag (Unity: MenuController.FinishFlagButtonPressed ->
@@ -391,6 +396,35 @@ function onBoardPointerCancel() {
   hoverCell = null;
 }
 
+// ---- Saved levels (Sam, Nov 30) ----
+
+// Save the current level to the local collection (the bookmark in the
+// HUD). Re-saving the same level updates its entry with the latest
+// stats instead of duplicating it. The bookmark fills yellow once the
+// level is in the collection.
+function saveCurrentLevel() {
+  if (!game || !currentMeta) return;
+  const entry = buildSavedLevelEntry(game, currentMeta);
+  upsertSavedLevel(entry);
+  updateSaveBtn();
+  // Brief confirmation in the banner while playing; on a win the win
+  // banner stays put and the filled bookmark is the feedback.
+  if (game.status === 'playing') {
+    const banner = $('statusBanner');
+    banner.className = 'banner';
+    banner.textContent = 'Saved to your collection ✓';
+    setTimeout(() => { if (banner.textContent === 'Saved to your collection ✓') banner.textContent = ''; }, 2000);
+  }
+}
+
+function updateSaveBtn() {
+  const btn = $('saveBtn');
+  if (!btn) return;
+  if (!game || !currentMeta) { btn.classList.remove('saved'); return; }
+  const id = savedLevelId(currentMeta, game.def);
+  btn.classList.toggle('saved', readSavedLevels().some((l) => l.id === id));
+}
+
 async function startFromParams() {
   const params = new URLSearchParams(location.search);
   renderMenu();
@@ -437,6 +471,12 @@ async function startFromParams() {
     const raw = localStorage.getItem('stillpoint-editor-draft');
     if (!raw) return showMenu();
     startLevel(parseLevel(JSON.parse(raw)), { id: 'draft', name: 'Editor draft (playtest)', kind: 'draft' });
+    return;
+  }
+  if (params.has('saved')) {
+    const entry = findSavedLevel(params.get('saved'));
+    if (!entry || !entry.level) return showMenu();
+    startLevel(entry.level, { id: entry.id, name: entry.name, kind: 'saved', factory: entry.factory, seed: entry.seed, factoryName: entry.factoryName });
     return;
   }
   showMenu();
@@ -600,6 +640,8 @@ document.addEventListener('DOMContentLoaded', () => {
     updateHUD();
   };
   $('hintBtn').addEventListener('click', showHints);
+  // Save this level to the local collection (the bookmark).
+  $('saveBtn').addEventListener('click', saveCurrentLevel);
   document.addEventListener('keydown', (ev) => {
     if ((ev.key === 'h' || ev.key === 'H') && game) showHints();
     // Unity binds the finish flag to F (KeyBindings.FinishFlag).
