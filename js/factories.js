@@ -5,7 +5,7 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=62';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=63';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -60,43 +60,53 @@ const itemText = (it) => {
   return it.mustCollectAtLeast > 0 ? `${t} · ≥${it.mustCollectAtLeast}` : t;
 };
 
-function chipsFor(s) {
-  const chips = [];
-  const chip = (icon, text, label) =>
-    chips.push(`<span class="chip" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></span>`);
-  chip(ICONS.grid(), sizeText(s.width, s.height), `Grid size: ${sizeText(s.width, s.height)}`);
-  chip(ICONS.circle('#ffc700'), `×${s.playerCount}`, `Players: ${s.playerCount}`);
+// The card title drops the "Stage N — " prefix ("Stage 6 — Friends"
+// reads as just "Friends"); names without it ("Survival 1") stay
+// as-is (Sam, Nov 30).
+function shortName(name) {
+  const parts = String(name).split('—');
+  return (parts.length > 1 ? parts[parts.length - 1] : name).trim();
+}
+
+function featuresFor(s) {
+  const features = [];
+  const feature = (icon, text, label) =>
+    features.push(`<div class="factory-feature" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></div>`);
+  feature(ICONS.grid(), sizeText(s.width, s.height), `Grid size: ${sizeText(s.width, s.height)}`);
+  feature(ICONS.circle('#ffc700'), `×${s.playerCount}`, `Players: ${s.playerCount}`);
   if (s.enemyCount.max > 0) {
-    chip(ICONS.circle('#f57a81'), rangeText(s.enemyCount), `Enemies: ${s.enemyCount.min} to ${s.enemyCount.max}`);
+    feature(ICONS.circle('#f57a81'), rangeText(s.enemyCount), `Enemies: ${s.enemyCount.min} to ${s.enemyCount.max}`);
   }
   if (s.endPoints.max > 0) {
-    chip(ICONS.hexRing('#44d6a0'), itemText(s.endPoints), `Endpoints: ${s.endPoints.min} to ${s.endPoints.max}`);
+    feature(ICONS.hexRing('#44d6a0'), itemText(s.endPoints), `Endpoints: ${s.endPoints.min} to ${s.endPoints.max}`);
   }
   if (s.lures.max > 0) {
-    chip(ICONS.hexRing('#f57a81'), rangeText(s.lures), `Lures: ${s.lures.min} to ${s.lures.max}`);
+    feature(ICONS.hexRing('#f57a81'), rangeText(s.lures), `Lures: ${s.lures.min} to ${s.lures.max}`);
   }
   if (s.collectables.max > 0) {
-    chip(ICONS.diamond(), itemText(s.collectables), `Diamonds: ${s.collectables.min} to ${s.collectables.max}`);
+    feature(ICONS.diamond(), itemText(s.collectables), `Diamonds: ${s.collectables.min} to ${s.collectables.max}`);
   }
-  chip(ICONS.wall(), `${rangeText(s.wallSeedCount)} · ${s.wallDensity}`,
+  feature(ICONS.wall(), `${rangeText(s.wallSeedCount)} · ${s.wallDensity}`,
     `Wall seeds: ${s.wallSeedCount.min} to ${s.wallSeedCount.max}, ${s.wallDensity} density`);
   if (s.survivalTurnCount.max > 0) {
     const t = s.survivalTurnCount;
-    chip(ICONS.clock(), t.min === t.max ? `${t.min} turns` : `${t.min}–${t.max} turns`,
+    feature(ICONS.clock(), t.min === t.max ? `${t.min} turns` : `${t.min}–${t.max} turns`,
       `Survive: ${t.min} to ${t.max} turns`);
   }
-  if (s.orderObjective) chip(ICONS.order(), 'ordered', 'Diamonds must be collected in order');
+  if (s.orderObjective) feature(ICONS.order(), 'ordered', 'Diamonds must be collected in order');
   if (s.edgeTop || s.edgeBottom || s.edgeLeft || s.edgeRight) {
-    chip(ICONS.edge(), 'edge border', 'The board is ringed with edge cells');
+    feature(ICONS.edge(), 'edge border', 'The board is ringed with edge cells');
   }
   if (s.pinEdges && s.pinEdges !== 'bottom') {
-    chip(ICONS.edge(), `pins: ${s.pinEdges}`, `Pin edges: ${s.pinEdges}`);
+    feature(ICONS.edge(), `pins: ${s.pinEdges}`, `Pin edges: ${s.pinEdges}`);
   }
-  return chips.join('');
+  return features.join('');
 }
 
 // The card name opens the factory's own page (editable there, with
-// the play buttons); Generate plays a level straight away.
+// the play buttons); Generate plays a level straight away. The title
+// is the short name (no "Stage N — " prefix) and there is no
+// description line — just the feature list (Sam, Nov 30).
 function cardHtml(factory, { edited = false, custom = false } = {}) {
   const s = factory.settings;
   const badges = [];
@@ -107,9 +117,8 @@ function cardHtml(factory, { edited = false, custom = false } = {}) {
     ? `<p class="factory-note">${escapeHtml((factory.gaps && factory.gaps[0]) || 'Not generatable.')}</p>`
     : `<div class="factory-actions"><a class="btn primary" href="index.html?random&amp;factory=${encodeURIComponent(factory.id)}">Generate →</a></div>`;
   return `<article class="factory-card">
-    <h3><span class="factory-color" style="--fc:${escapeHtml(factory.color || '#5F869F')}"></span><a href="factory.html?id=${encodeURIComponent(factory.id)}">${escapeHtml(factory.name)}</a>${badges.join('')}</h3>
-    <p class="factory-theme">${escapeHtml(factory.theme || '')}</p>
-    <div class="factory-chips">${chipsFor(s)}</div>
+    <h3><span class="factory-color" style="--fc:${escapeHtml(factory.color || '#5F869F')}"></span><a href="factory.html?id=${encodeURIComponent(factory.id)}">${escapeHtml(shortName(factory.name))}</a>${badges.join('')}</h3>
+    <div class="factory-features">${featuresFor(s)}</div>
     ${actions}
   </article>`;
 }

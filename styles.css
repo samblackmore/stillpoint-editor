@@ -290,7 +290,7 @@ main {
 
 .factory-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: 14px;
 }
 
@@ -343,40 +343,38 @@ main {
   flex-shrink: 0;
 }
 
-.factory-theme { margin: 0; color: rgba(255, 255, 255, 0.85); font-size: 14px; }
-
-.factory-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 13px;
-  color: #fff;
-  white-space: nowrap;
+/* Factory features on the list cards: a two-column vertical list of
+   icon + value, no chip pills — the icons and values are doubled
+   (28px icons, 26px text) so the features read at a glance
+   (Sam, Nov 30). */
+.factory-features {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+  margin: 6px 0;
 }
 
-.chip svg { display: block; }
+.factory-feature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 26px;
+  line-height: 1.2;
+  color: #fff;
+}
+
+.factory-feature svg {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.factory-feature span { display: block; }
 
 .factory-actions { margin-top: auto; padding-top: 4px; display: flex; gap: 8px; align-items: center; }
 .factory-actions .btn { padding: 6px 14px; font-size: 13px; }
 
 .factory-note { margin: 0; font-size: 13px; color: var(--muted); }
-
-/* The editor panel on the Factories page — a card below the lists,
-   same form as the menu editor. */
-#factoryEditorPanel {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 16px 18px;
-  margin-top: 28px;
-}
-#factoryEditorPanel h3 { margin: 0 0 2px; font-size: 17px; }
 
 /* Small badges on factory cards (the menu editor has its own scoped
    .tag-edited rule; these are the shared ones). */
