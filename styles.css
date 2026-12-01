@@ -344,9 +344,10 @@ main {
 }
 
 /* Factory features on the list cards: a two-column vertical list of
-   icon + value, no chip pills — the icons and values are doubled
-   (28px icons, 26px text) so the features read at a glance
-   (Sam, Nov 30). */
+   icon + value, no chip pills. The icons stay big (28px) but the
+   value text is the same size as the card title (17px) in a regular
+   weight, not bold — the value is just the thing's name, with a "(?)"
+   when it may or may not spawn (Sam, Nov 30). */
 .factory-features {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -358,7 +359,8 @@ main {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 26px;
+  font-size: 17px;
+  font-weight: 400;
   line-height: 1.2;
   color: #fff;
 }

@@ -5,7 +5,7 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=65';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=66';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -38,7 +38,6 @@ const ICONS = {
   diamond: () => svg(`<path d="M8 1.5 14.5 8 8 14.5 1.5 8Z"/>`, '#44d6a0'),
   hexRing: (color) =>
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><polygon points="8,1.2 14,4.6 14,11.4 8,14.8 2,11.4 2,4.6" fill="none" stroke="${color}" stroke-width="2"/></svg>`,
-  grid: () => svg(`<rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/>`, 'currentColor'),
   wall: () => svg(`<polygon points="8,1.2 14,4.6 14,11.4 8,14.8 2,11.4 2,4.6"/>`, 'rgba(255,255,255,0.4)'),
   clock: () =>
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.4 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
@@ -48,17 +47,6 @@ const ICONS = {
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
 };
 
-// A min–max range: equal ends show as ×N ("×1"), different ends as "1–3".
-const rangeText = (r) => (r.min === r.max ? `×${r.min}` : `${r.min}–${r.max}`);
-const sizeText = (w, h) => {
-  const fw = w.min === w.max ? `${w.min}` : `${w.min}–${w.max}`;
-  const fh = h.min === h.max ? `${h.min}` : `${h.min}–${h.max}`;
-  return `${fw} × ${fh}`;
-};
-const itemText = (it) => {
-  const t = rangeText(it);
-  return it.mustCollectAtLeast > 0 ? `${t} · ≥${it.mustCollectAtLeast}` : t;
-};
 
 // The card title drops the "Stage N — " prefix ("Stage 6 — Friends"
 // reads as just "Friends"); names without it ("Survival 1") stay
@@ -70,35 +58,32 @@ function shortName(name) {
 
 function featuresFor(s) {
   const features = [];
-  const feature = (icon, text, label) =>
+  // A thing is shown by name only (Sam, Nov 30 — he doesn't care how
+  // many of a thing a factory has). If its range starts at 0 it may or
+  // may not spawn in a given level, so it gets a "(?)" — otherwise
+  // it's guaranteed and gets just the name. A thing with max 0 isn't
+  // shown at all. The grid size and player count aren't things, so
+  // they aren't listed either — they're on the factory page.
+  const maybe = (range, name, icon, label) => {
+    if (!range || range.max <= 0) return;
+    const text = range.min > 0 ? name : `${name} (?)`;
     features.push(`<div class="factory-feature" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></div>`);
-  feature(ICONS.grid(), sizeText(s.width, s.height), `Grid size: ${sizeText(s.width, s.height)}`);
-  feature(ICONS.circle('#ffc700'), `×${s.playerCount}`, `Players: ${s.playerCount}`);
-  if (s.enemyCount.max > 0) {
-    feature(ICONS.circle('#f57a81'), rangeText(s.enemyCount), `Enemies: ${s.enemyCount.min} to ${s.enemyCount.max}`);
-  }
-  if (s.endPoints.max > 0) {
-    feature(ICONS.hexRing('#44d6a0'), itemText(s.endPoints), `Endpoints: ${s.endPoints.min} to ${s.endPoints.max}`);
-  }
-  if (s.lures.max > 0) {
-    feature(ICONS.hexRing('#f57a81'), rangeText(s.lures), `Lures: ${s.lures.min} to ${s.lures.max}`);
-  }
-  if (s.collectables.max > 0) {
-    feature(ICONS.diamond(), itemText(s.collectables), `Diamonds: ${s.collectables.min} to ${s.collectables.max}`);
-  }
-  feature(ICONS.wall(), `${rangeText(s.wallSeedCount)} · ${s.wallDensity}`,
-    `Wall seeds: ${s.wallSeedCount.min} to ${s.wallSeedCount.max}, ${s.wallDensity} density`);
-  if (s.survivalTurnCount.max > 0) {
-    const t = s.survivalTurnCount;
-    feature(ICONS.clock(), t.min === t.max ? `${t.min} turns` : `${t.min}–${t.max} turns`,
-      `Survive: ${t.min} to ${t.max} turns`);
-  }
-  if (s.orderObjective) feature(ICONS.order(), 'ordered', 'Diamonds must be collected in order');
+  };
+  const fixed = (icon, text, label) =>
+    features.push(`<div class="factory-feature" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></div>`);
+  maybe(s.enemyCount, 'Enemies', ICONS.circle('#f57a81'), 'Enemies');
+  // Endpoints are the waypoints in play (Sam calls them waypoints).
+  maybe(s.endPoints, 'Waypoints', ICONS.hexRing('#44d6a0'), 'Waypoints');
+  maybe(s.lures, 'Lures', ICONS.hexRing('#f57a81'), 'Lures');
+  maybe(s.collectables, 'Diamonds', ICONS.diamond(), 'Diamonds');
+  maybe(s.wallSeedCount, 'Walls', ICONS.wall(), 'Walls');
+  maybe(s.survivalTurnCount, 'Survival', ICONS.clock(), 'Survive that many turns');
+  if (s.orderObjective) fixed(ICONS.order(), 'Ordered', 'Diamonds must be collected in order');
   if (s.edgeTop || s.edgeBottom || s.edgeLeft || s.edgeRight) {
-    feature(ICONS.edge(), 'edge border', 'The board is ringed with edge cells');
+    fixed(ICONS.edge(), 'Edge border', 'The board is ringed with edge cells');
   }
   if (s.pinEdges && s.pinEdges !== 'bottom') {
-    feature(ICONS.edge(), `pins: ${s.pinEdges}`, `Pin edges: ${s.pinEdges}`);
+    fixed(ICONS.edge(), `Pins: ${s.pinEdges}`, `Pin edges: ${s.pinEdges}`);
   }
   return features.join('');
 }
