@@ -5,9 +5,9 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=73';
-import { sizeWord } from './factory-size.js?v=73';
-import { darken, lighten } from './factory-color.js?v=73';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=74';
+import { sizeWord } from './factory-size.js?v=74';
+import { darken, lighten } from './factory-color.js?v=74';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -69,11 +69,11 @@ function featuresFor(s) {
   // they aren't listed either — they're on the factory page.
   //
   // The two columns are split by kind (Sam, Nov 30): the LEFT column
-  // holds level-related things — the size word, the survival
-  // objective, the ordered rule, the edge border, the pin edges —
-  // and the RIGHT column holds in-game types — the things that spawn
-  // on the board (enemies, waypoints, lures, diamonds, walls). The
-  // column is a class on each feature; the grid places them.
+  // holds in-game types — the things that spawn on the board (enemies,
+  // waypoints, lures, diamonds, walls) — and the RIGHT column holds
+  // level-related things — the size word, the survival objective, the
+  // ordered rule, the edge border, the pin edges. The column is a
+  // class on each feature; the grid places them.
   const maybe = (range, name, icon, label, column) => {
     if (!range || range.max <= 0) return;
     const text = range.min > 0 ? name : `${name} (?)`;

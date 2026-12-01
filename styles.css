@@ -380,12 +380,13 @@ main {
 
 .factory-feature span { display: block; }
 
-/* The two feature columns are split by kind: level-related things
-   (size, survival, ordered, edge border, pins) on the left, in-game
-   types (enemies, waypoints, lures, diamonds, walls) on the right
-   (Sam, Nov 30). */
-.factory-feature.level { grid-column: 1; }
-.factory-feature.in-game { grid-column: 2; }
+/* The two feature columns are split by kind: in-game types
+   (enemies, waypoints, lures, diamonds, walls) on the left,
+   level-related things (size, survival, ordered, edge border,
+   pins) on the right (Sam, Nov 30 — flipped from the v69 layout
+   so the items that spawn on the board read first). */
+.factory-feature.level { grid-column: 2; }
+.factory-feature.in-game { grid-column: 1; }
 
 .factory-note { margin: 0; font-size: 13px; color: var(--fc-value, var(--muted)); }
 
