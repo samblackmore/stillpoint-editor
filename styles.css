@@ -302,6 +302,7 @@ main {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  position: relative;
 }
 
 .factory-card h3 {
@@ -311,10 +312,14 @@ main {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  color: var(--fc-title, var(--ink));
 }
 
-.factory-card h3 a { color: var(--fc-title, var(--ink)); text-decoration: none; }
-.factory-card h3 a:hover { color: var(--accent-dark); }
+/* The whole card is a link to the factory page (Sam, Nov 30): a
+   stretched link covers the card, so tapping anywhere on it opens
+   the factory. The title underlines on hover, the way a link would. */
+.factory-card-link { position: absolute; inset: 0; }
+.factory-card:hover h3 { text-decoration: underline; }
 
 /* The pencil on each card — a small round button at the end of the
    card title. */
@@ -361,6 +366,12 @@ main {
   width: 28px;
   height: 28px;
   flex: none;
+  /* The icons that read light (grid, clock, order, edge, wall) use
+     currentColor, so they take this — the icon shade, whiter than
+     the value text but not fully white (Sam, Nov 30). The coloured
+     icons (enemies, waypoints, lures, diamonds) set their own
+     colour and are unaffected. */
+  color: var(--fc-icon, var(--fc-value));
 }
 
 .factory-feature span { display: block; }

@@ -5,9 +5,9 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=71';
-import { sizeWord } from './factory-size.js?v=71';
-import { darken, lighten } from './factory-color.js?v=71';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=72';
+import { sizeWord } from './factory-size.js?v=72';
+import { darken, lighten } from './factory-color.js?v=72';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -41,7 +41,7 @@ const ICONS = {
   hexRing: (color) =>
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><polygon points="8,1.2 14,4.6 14,11.4 8,14.8 2,11.4 2,4.6" fill="none" stroke="${color}" stroke-width="2"/></svg>`,
   grid: () => svg(`<rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/>`, 'currentColor'),
-  wall: () => svg(`<polygon points="8,1.2 14,4.6 14,11.4 8,14.8 2,11.4 2,4.6"/>`, 'rgba(255,255,255,0.4)'),
+  wall: () => svg(`<polygon points="8,1.2 14,4.6 14,11.4 8,14.8 2,11.4 2,4.6"/>`, 'currentColor'),
   clock: () =>
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.4 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
   order: () =>
@@ -109,12 +109,18 @@ function featuresFor(s) {
 // dot is gone: it would be invisible against a card of the same
 // colour. A non-generatable factory still gets its note.
 //
-// The card also carries two relative shades of its own colour
-// (Sam, Nov 30): --fc-title is the background 40% darker (the top
-// of his 30–40% band — the best contrast in the band) and
-// --fc-value is the background 40% lighter, so the title reads as a
-// dark shade and the values as a light shade of the card. The border
-// matches the title. The badges keep their own colours.
+// The card also carries three relative shades of its own colour
+// (Sam, Nov 30): --fc-title is the background 60% darker and
+// --fc-value is the background 60% lighter — the contrast bumped up
+// from 40% (v71) so the text reads more clearly — and --fc-icon is
+// the background 80% lighter, whiter than the value text but not
+// fully white, for the icons that are meant to read light (the grid,
+// clock, order, edge and wall icons, which use currentColor). The
+// border matches the title. The badges keep their own colours.
+//
+// The whole card is a link to the factory's own page (Sam, Nov 30):
+// a stretched link covers the card, so tapping anywhere on it opens
+// the factory — the name is plain text now, not a nested link.
 function cardHtml(factory, { edited = false, custom = false } = {}) {
   const s = factory.settings;
   const badges = [];
@@ -125,8 +131,9 @@ function cardHtml(factory, { edited = false, custom = false } = {}) {
     ? `<p class="factory-note">${escapeHtml((factory.gaps && factory.gaps[0]) || 'Not generatable.')}</p>`
     : '';
   const color = factory.color || '#5F869F';
-  return `<article class="factory-card" style="background-color: ${escapeHtml(color)}; --fc-title: ${darken(color, 0.4)}; --fc-value: ${lighten(color, 0.4)}">
-    <h3><a href="factory.html?id=${encodeURIComponent(factory.id)}">${escapeHtml(shortName(factory.name))}</a>${badges.join('')}</h3>
+  return `<article class="factory-card" style="background-color: ${escapeHtml(color)}; --fc-title: ${darken(color, 0.6)}; --fc-value: ${lighten(color, 0.6)}; --fc-icon: ${lighten(color, 0.8)}">
+    <a class="factory-card-link" href="factory.html?id=${encodeURIComponent(factory.id)}" aria-label="Open ${escapeHtml(shortName(factory.name))} factory"></a>
+    <h3>${escapeHtml(shortName(factory.name))}${badges.join('')}</h3>
     <div class="factory-features">${featuresFor(s)}</div>
     ${actions}
   </article>`;
