@@ -11,7 +11,7 @@ import { T } from '../js/types.js';
 import { Game, MOVE_MS, MOVE_SNAP_MS } from '../js/engine.js';
 import { Renderer, previewOverlayAlpha, ribbonAlpha } from '../js/render.js';
 import { parseLevel } from '../js/levels.js';
-import { generateLevel, dailySeed, DEFAULT_CONFIG, PIN_EDGE_SETS, pinEdgesFor } from '../js/generator.js';
+import { generateLevel, dailySeed, DEFAULT_CONFIG, PIN_EDGE_SETS, PIN_EDGE_SINGLE_SETS, pinEdgesFor } from '../js/generator.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url)) + '/..';
 
@@ -1159,6 +1159,50 @@ test('pinEdges random moves the safe zone around the board', () => {
   assert.ok(seenEdges.size >= 3, `pins move around the board (saw ${[...seenEdges]})`);
 });
 
+test('pinEdges random-single only ever pins one side per level', () => {
+  // Sam, Dec 1: like 'random', but only the four single edges —
+  // one side per level, never a pair and never all four. Across
+  // many seeds every single edge should show up.
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    pinEdges: 'random-single',
+    endPoints: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    lures: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 2, max: 3, mustCollectAtLeast: 2, canCollectNoMoreThan: 0 },
+    orderObjective: true,
+  };
+  const seenEdges = new Set();
+  for (let i = 0; i < 40; i++) {
+    const { level } = generateLevel(`pin-single-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const h = level.grid.length;
+    const w = level.grid[0].length;
+    // A corner pin sits on two edges at once, so the check is per
+    // pin: the single edge is the one every pin sits on (the
+    // intersection of all pins' edges — a pair or all-four level
+    // would leave that intersection empty).
+    let shared = null;
+    for (let r = 0; r < h; r++) {
+      for (let c = 0; c < w; c++) {
+        if (level.grid[r][c] !== T.PIN) continue;
+        const on = new Set();
+        if (r === 0) on.add('bottom');
+        if (r === h - 1) on.add('top');
+        if (c === 0) on.add('left');
+        if (c === w - 1) on.add('right');
+        shared = shared === null ? on : new Set([...shared].filter((e) => on.has(e)));
+      }
+    }
+    assert.ok(shared && shared.size === 1,
+      `all pins share exactly one edge (shared: ${shared ? [...shared] : 'none'})`);
+    shared.forEach((e) => seenEdges.add(e));
+    assert.ok(level.grid.flat().includes(T.PIN), 'the level has pins');
+    assert.equal(level.objectives.ReachEdge, true);
+  }
+  assert.deepEqual([...seenEdges].sort(), ['bottom', 'left', 'right', 'top'],
+    `all four single edges appear (saw ${[...seenEdges]})`);
+});
+
 test('pinEdges bottom keeps the hand-made pin row', () => {
   // The default: pins only along the bottom row (JSON row 0), as in
   // the hand-made levels.
@@ -1188,6 +1232,17 @@ test('the pin-edge sets are the seven Sam listed', () => {
     ['left', 'right'],
     ['top', 'bottom'],
     ['top', 'bottom', 'left', 'right'],
+  ]);
+});
+
+test('the single pin-edge sets are just the four sides', () => {
+  // Sam, Dec 1: 'random-single' rolls only these — one side per
+  // level, never a pair and never all four.
+  assert.deepEqual(PIN_EDGE_SINGLE_SETS, [
+    ['bottom'],
+    ['top'],
+    ['left'],
+    ['right'],
   ]);
 });
 
@@ -1377,5 +1432,6 @@ test('pinEdges fixed sets pin the safe zone to exactly those edges', () => {
     }
   }
   assert.equal(pinEdgesFor('random'), null, 'random has no fixed set');
+  assert.equal(pinEdgesFor('random-single'), null, 'random-single has no fixed set');
   assert.deepEqual(pinEdgesFor('nonsense'), ['bottom'], 'unknown values fall back to bottom');
 });

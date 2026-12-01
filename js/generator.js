@@ -7,9 +7,9 @@
 // around the seeds. Everything else is placed by rejection sampling with
 // minimum-separation rules (LayoutCells), retrying the whole level up to
 // 100 times when a placement fails.
-import { T } from './types.js?v=75';
-import { RNG } from './rng.js?v=75';
-import { Nav, ORIENTATION, neighbours } from './nav.js?v=75';
+import { T } from './types.js?v=76';
+import { RNG } from './rng.js?v=76';
+import { Nav, ORIENTATION, neighbours } from './nav.js?v=76';
 
 const DENSITY = { VerySparse: 1.5, Sparse: 1.3, Normal: 1, Dense: 0.75 };
 
@@ -136,11 +136,22 @@ export const PIN_EDGE_SETS = [
   ['top', 'bottom', 'left', 'right'],
 ];
 
+// Pin-edge sets for pinEdges: 'random-single' (Sam, Dec 1). Only
+// the four single edges — one side per level, never a pair and
+// never all four.
+export const PIN_EDGE_SINGLE_SETS = [
+  ['bottom'],
+  ['top'],
+  ['left'],
+  ['right'],
+];
+
 // Fixed pin-edge sets, by the pinEdges value a factory can carry.
 // 'bottom' is the hand-made behaviour; 'random' rolls one of
-// PIN_EDGE_SETS per level; the rest pin the safe zone to exactly
-// those edges every time (the factory editor offers them as radio
-// buttons, Sam Nov 28).
+// PIN_EDGE_SETS per level and 'random-single' rolls one of
+// PIN_EDGE_SINGLE_SETS (a single side only); the rest pin the safe
+// zone to exactly those edges every time (the factory editor offers
+// them as radio buttons, Sam Nov 28).
 export const PIN_EDGE_MAP = {
   bottom: ['bottom'],
   top: ['top'],
@@ -151,10 +162,11 @@ export const PIN_EDGE_MAP = {
   all: ['top', 'bottom', 'left', 'right'],
 };
 
-// The screen edges a pinEdges value puts pins on. 'random' returns
-// null — the set is rolled per level, so there is no fixed answer.
+// The screen edges a pinEdges value puts pins on. 'random' and
+// 'random-single' return null — the set is rolled per level, so
+// there is no fixed answer.
 export function pinEdgesFor(value) {
-  if (value === 'random') return null;
+  if (value === 'random' || value === 'random-single') return null;
   return PIN_EDGE_MAP[value] || PIN_EDGE_MAP.bottom;
 }
 
@@ -256,12 +268,15 @@ function tryGenerate(rng, cfg, color) {
     // 'random' rolls a pin-edge set per level instead (see
     // PIN_EDGE_SETS) — the pins can run along any one edge, a pair
     // of opposite edges, or all four, so the drifter's destination
-    // moves around the board. A fixed pinEdges value ('top',
-    // 'left+right', 'all', …) pins the safe zone to exactly those
-    // edges every time (see PIN_EDGE_MAP).
+    // moves around the board. 'random-single' rolls one of the four
+    // single edges only (see PIN_EDGE_SINGLE_SETS). A fixed pinEdges
+    // value ('top', 'left+right', 'all', …) pins the safe zone to
+    // exactly those edges every time (see PIN_EDGE_MAP).
     const edges = cfg.pinEdges === 'random'
       ? PIN_EDGE_SETS[rng.rangeInt(0, PIN_EDGE_SETS.length - 1)]
-      : pinEdgesFor(cfg.pinEdges);
+      : cfg.pinEdges === 'random-single'
+        ? PIN_EDGE_SINGLE_SETS[rng.rangeInt(0, PIN_EDGE_SINGLE_SETS.length - 1)]
+        : pinEdgesFor(cfg.pinEdges);
     for (const edge of edges) placePinsOnEdge(layout, edge, cfg);
   }
 

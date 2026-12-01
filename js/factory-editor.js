@@ -13,7 +13,7 @@
 // config shape (see generator.js DEFAULT_CONFIG). fill/read work on
 // the whole doc so the name, colour and theme are editable too, not
 // just the numbers.
-import { DEFAULT_CONFIG } from './generator.js?v=75';
+import { DEFAULT_CONFIG } from './generator.js?v=76';
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,6 +22,7 @@ const $ = (id) => document.getElementById(id);
 // sides — plus Random, which rolls one of the seven per level.
 export const PIN_EDGE_OPTIONS = [
   { value: 'random', label: 'Random — roll one per level', group: 'Random' },
+  { value: 'random-single', label: 'Random single side', group: 'Random' },
   { value: 'bottom', label: 'Bottom', group: 'One side' },
   { value: 'top', label: 'Top', group: 'One side' },
   { value: 'left', label: 'Left', group: 'One side' },
