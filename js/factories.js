@@ -5,9 +5,9 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=74';
-import { sizeWord } from './factory-size.js?v=74';
-import { darken, lighten } from './factory-color.js?v=74';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=75';
+import { sizeWord } from './factory-size.js?v=75';
+import { darken, lighten } from './factory-color.js?v=75';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -81,7 +81,7 @@ function featuresFor(s) {
   };
   const fixed = (icon, text, label, column) =>
     features.push(`<div class="factory-feature ${column}" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></div>`);
-  // Left column: level-related.
+  // Right column: level-related.
   fixed(ICONS.grid(), sizeWord(s.width, s.height), `Board size: ${sizeWord(s.width, s.height)}`, 'level');
   maybe(s.survivalTurnCount, 'Survival', ICONS.clock(), 'Survive that many turns', 'level');
   if (s.orderObjective) fixed(ICONS.order(), 'Ordered', 'Diamonds must be collected in order', 'level');
@@ -91,7 +91,7 @@ function featuresFor(s) {
   if (s.pinEdges && s.pinEdges !== 'bottom') {
     fixed(ICONS.edge(), `Pins: ${s.pinEdges}`, `Pin edges: ${s.pinEdges}`, 'level');
   }
-  // Right column: in-game types.
+  // Left column: in-game types.
   maybe(s.enemyCount, 'Enemies', ICONS.circle('#f57a81'), 'Enemies', 'in-game');
   // Endpoints are the waypoints in play (Sam calls them waypoints).
   maybe(s.endPoints, 'Waypoints', ICONS.hexRing('#44d6a0'), 'Waypoints', 'in-game');

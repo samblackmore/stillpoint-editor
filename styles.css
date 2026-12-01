@@ -354,6 +354,13 @@ main {
   grid-template-columns: 1fr 1fr;
   gap: 10px 16px;
   margin: 6px 0;
+  /* Dense packing: the features come in DOM order (level-related
+     first, in-game second), and with the default sparse packing the
+     auto-placement cursor advances past the first column's rows, so
+     the second column's items start below them instead of on the
+     same top row. Dense backfills the empty cells, so both columns
+     start on row 1 (Sam, Nov 30). */
+  grid-auto-flow: dense;
 }
 
 .factory-feature {
