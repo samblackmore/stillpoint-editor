@@ -5,8 +5,9 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=69';
-import { sizeWord } from './factory-size.js?v=69';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=70';
+import { sizeWord } from './factory-size.js?v=70';
+import { darkenToBlack } from './factory-color.js?v=70';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -107,6 +108,11 @@ function featuresFor(s) {
 // there is no description line — just the feature list. The colour
 // dot is gone: it would be invisible against a card of the same
 // colour. A non-generatable factory still gets its note.
+//
+// The card also carries --fc-dark: the factory colour moved 0.8 of
+// the way to black (Sam, Nov 30). The title, the feature values and
+// the note are set in that dark shade, and so is the card border —
+// the text reads as a dark shade of the card's own colour.
 function cardHtml(factory, { edited = false, custom = false } = {}) {
   const s = factory.settings;
   const badges = [];
@@ -116,7 +122,8 @@ function cardHtml(factory, { edited = false, custom = false } = {}) {
   const actions = factory.generatable === false
     ? `<p class="factory-note">${escapeHtml((factory.gaps && factory.gaps[0]) || 'Not generatable.')}</p>`
     : '';
-  return `<article class="factory-card" style="background-color: ${escapeHtml(factory.color || '#5F869F')}">
+  const color = factory.color || '#5F869F';
+  return `<article class="factory-card" style="background-color: ${escapeHtml(color)}; --fc-dark: ${darkenToBlack(color)}">
     <h3><a href="factory.html?id=${encodeURIComponent(factory.id)}">${escapeHtml(shortName(factory.name))}</a>${badges.join('')}</h3>
     <div class="factory-features">${featuresFor(s)}</div>
     ${actions}
