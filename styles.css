@@ -624,8 +624,10 @@ canvas#board {
 /* The save confirmation (a neutral toast, not a win/lose): the plain
    .banner is display:none, so a bare "Saved ✓" set on it never
    rendered — the v60/v62 checks never saw it. This class makes it
-   visible (Sam, Nov 30). */
-.banner.info { display: block; background: rgba(255, 255, 255, 0.16); color: #fff; }
+   visible (Sam, Nov 30). The background is the dark HUD blue, nearly
+   opaque, so the white text reads crisply — the first version used a
+   white translucent pill and the text was low-contrast. */
+.banner.info { display: block; background: rgba(63, 86, 102, 0.92); color: #fff; }
 
 /* Still used by the editor's help line under its board. */
 .hint-text { font-size: 13px; color: var(--muted); margin-top: 8px; }
