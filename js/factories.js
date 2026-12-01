@@ -5,7 +5,8 @@
 // Data comes from factories/index.json + one JSON per factory; saved
 // edits and custom factories come from the same localStorage keys the
 // menu's factory editor uses.
-import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=66';
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=67';
+import { sizeWord } from './factory-size.js?v=67';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -38,6 +39,7 @@ const ICONS = {
   diamond: () => svg(`<path d="M8 1.5 14.5 8 8 14.5 1.5 8Z"/>`, '#44d6a0'),
   hexRing: (color) =>
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><polygon points="8,1.2 14,4.6 14,11.4 8,14.8 2,11.4 2,4.6" fill="none" stroke="${color}" stroke-width="2"/></svg>`,
+  grid: () => svg(`<rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1"/><rect x="9" y="9" width="5.5" height="5.5" rx="1"/>`, 'currentColor'),
   wall: () => svg(`<polygon points="8,1.2 14,4.6 14,11.4 8,14.8 2,11.4 2,4.6"/>`, 'rgba(255,255,255,0.4)'),
   clock: () =>
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.4 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
@@ -71,6 +73,9 @@ function featuresFor(s) {
   };
   const fixed = (icon, text, label) =>
     features.push(`<div class="factory-feature" title="${escapeHtml(label)}">${icon}<span>${escapeHtml(text)}</span></div>`);
+  // The board size, as one word — first in the list, since it's the
+  // board itself (Sam, Nov 30).
+  fixed(ICONS.grid(), sizeWord(s.width, s.height), `Board size: ${sizeWord(s.width, s.height)}`);
   maybe(s.enemyCount, 'Enemies', ICONS.circle('#f57a81'), 'Enemies');
   // Endpoints are the waypoints in play (Sam calls them waypoints).
   maybe(s.endPoints, 'Waypoints', ICONS.hexRing('#44d6a0'), 'Waypoints');
