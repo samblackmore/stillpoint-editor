@@ -11,7 +11,8 @@ import { T } from '../js/types.js';
 import { Game, MOVE_MS, MOVE_SNAP_MS } from '../js/engine.js';
 import { Renderer, previewOverlayAlpha, ribbonAlpha } from '../js/render.js';
 import { parseLevel } from '../js/levels.js';
-import { generateLevel, dailySeed, DEFAULT_CONFIG, PIN_EDGE_SETS, PIN_EDGE_SINGLE_SETS, pinEdgesFor } from '../js/generator.js';
+import { generateLevel, dailySeed, DEFAULT_CONFIG, PIN_EDGE_SETS, PIN_EDGE_SINGLE_SETS, pinEdgesFor, awayEdgeFor } from '../js/generator.js';
+import { RNG } from '../js/rng.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url)) + '/..';
 
@@ -1216,6 +1217,87 @@ test('pinEdges random-single only ever pins one side per level', () => {
   }
   assert.deepEqual([...seenEdges].sort(), ['bottom', 'left', 'right', 'top'],
     `all four single edges appear (saw ${[...seenEdges]})`);
+});
+
+test('awayEdgeFor picks the opposite side from the pins', () => {
+  // Sam, Dec 1: spawn position 'away' puts the players on the
+  // opposite side from the pins. A single pin edge has one
+  // opposite; a pair of opposite pin edges picks a perpendicular
+  // edge at random; all four has no away side.
+  assert.equal(awayEdgeFor(['bottom'], new RNG(1)), 'top');
+  assert.equal(awayEdgeFor(['top'], new RNG(1)), 'bottom');
+  assert.equal(awayEdgeFor(['left'], new RNG(1)), 'right');
+  assert.equal(awayEdgeFor(['right'], new RNG(1)), 'left');
+  assert.equal(awayEdgeFor(['top', 'bottom', 'left', 'right'], new RNG(1)), null);
+  assert.equal(awayEdgeFor([], new RNG(1)), null);
+  assert.equal(awayEdgeFor(null, new RNG(1)), null);
+  // A pair picks a perpendicular edge — over many seeds both
+  // perpendicular edges show up.
+  const pairSeen = new Set();
+  for (let i = 0; i < 20; i++) pairSeen.add(awayEdgeFor(['left', 'right'], new RNG(i)));
+  assert.deepEqual([...pairSeen].sort(), ['bottom', 'top']);
+  const pairSeen2 = new Set();
+  for (let i = 0; i < 20; i++) pairSeen2.add(awayEdgeFor(['top', 'bottom'], new RNG(i)));
+  assert.deepEqual([...pairSeen2].sort(), ['left', 'right']);
+});
+
+test('spawnPosition away puts every player within 20% of the opposite edge', () => {
+  // Sam, Dec 1: with spawn position 'away', all players start on
+  // the opposite side from the pins, within 20% of that edge — so
+  // pins on the right means players on the left, a few rows in on
+  // a big board, right on the far edge on a small one.
+  const depthFor = (dim) => Math.max(1, Math.round(0.2 * dim));
+  for (const [pinEdge, opposite] of [['right', 'left'], ['bottom', 'top'], ['left', 'right']]) {
+    const cfg = {
+      ...DEFAULT_CONFIG,
+      pinEdges: pinEdge,
+      spawnPosition: 'away',
+      playerCount: 2,
+      endPoints: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+      lures: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+      collectables: { min: 2, max: 3, mustCollectAtLeast: 2, canCollectNoMoreThan: 0 },
+      orderObjective: true,
+    };
+    for (let i = 0; i < 15; i++) {
+      const { level } = generateLevel(`spawn-away-${pinEdge}-${i}`, cfg);
+      assert.ok(level, `an away level generates (pins ${pinEdge}, seed ${i})`);
+      const h = level.grid.length;
+      const w = level.grid[0].length;
+      const players = [];
+      for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+        if (level.grid[r][c] === T.PLAYER) players.push([r, c]);
+      }
+      assert.equal(players.length, 2, 'both players spawn');
+      for (const [r, c] of players) {
+        // JSON row 0 is the screen bottom (the renderer Y-flips), so
+        // screen 'top' is JSON row h-1 and screen 'bottom' is row 0.
+        if (opposite === 'left') assert.ok(c < depthFor(w), `player at col ${c} is within 20% of the left edge (w=${w})`);
+        if (opposite === 'right') assert.ok(c >= w - depthFor(w), `player at col ${c} is within 20% of the right edge (w=${w})`);
+        if (opposite === 'top') assert.ok(r >= h - depthFor(h), `player at row ${r} is within 20% of the top edge (h=${h})`);
+        if (opposite === 'bottom') assert.ok(r < depthFor(h), `player at row ${r} is within 20% of the bottom edge (h=${h})`);
+      }
+    }
+  }
+});
+
+test('spawnPosition random keeps the middle-third spawn', () => {
+  // The default: players spawn in the middle third of the board,
+  // as before — the 'away' option is opt-in per factory.
+  assert.equal(DEFAULT_CONFIG.spawnPosition, 'random');
+  const cfg = { ...DEFAULT_CONFIG, pinEdges: 'right', spawnPosition: 'random', playerCount: 1 };
+  for (let i = 0; i < 10; i++) {
+    const { level } = generateLevel(`spawn-random-${i}`, cfg);
+    assert.ok(level, 'a random-spawn level generates');
+    const h = level.grid.length;
+    const w = level.grid[0].length;
+    const tw = Math.floor(w / 3);
+    const th = Math.floor(h / 3);
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+      if (level.grid[r][c] !== T.PLAYER) continue;
+      assert.ok(c >= tw && c < tw * 2, `player col ${c} is in the middle third (w=${w})`);
+      assert.ok(r >= th && r < th * 2, `player row ${r} is in the middle third (h=${h})`);
+    }
+  }
 });
 
 test('pinEdges bottom keeps the hand-made pin row', () => {

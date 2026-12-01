@@ -7,9 +7,9 @@
 // around the seeds. Everything else is placed by rejection sampling with
 // minimum-separation rules (LayoutCells), retrying the whole level up to
 // 100 times when a placement fails.
-import { T } from './types.js?v=77';
-import { RNG } from './rng.js?v=77';
-import { Nav, ORIENTATION, neighbours } from './nav.js?v=77';
+import { T } from './types.js?v=78';
+import { RNG } from './rng.js?v=78';
+import { Nav, ORIENTATION, neighbours } from './nav.js?v=78';
 
 const DENSITY = { VerySparse: 1.5, Sparse: 1.3, Normal: 1, Dense: 0.75 };
 
@@ -44,6 +44,13 @@ export const DEFAULT_CONFIG = {
   // a factory can deviate from its chapter this way for better
   // randomized playability (Sam, Nov 28, Ordered Diamonds first).
   pinEdges: 'bottom',
+  // Where the player characters spawn. 'random' is the current
+  // behaviour (the middle third of the board). 'away' spawns them
+  // on the opposite side from the pins, within 20% of that edge
+  // (Sam, Dec 1) — so if the pins are on the right, the players
+  // start on the left, a few rows in on a big board, right on the
+  // far edge on a small one.
+  spawnPosition: 'random',
 };
 
 function rv(rng, { min, max }) {
@@ -67,6 +74,21 @@ class Layout {
     const tw = Math.floor(this.width / 3);
     const th = Math.floor(this.height / 3);
     return [this.rng.rangeInt(tw, tw * 2 - 1), this.rng.rangeInt(th, th * 2 - 1)];
+  }
+
+  // A random cell within 20% of one screen edge (Sam, Dec 1, spawn
+  // position 'away'). The band is depth rows/cols from the edge —
+  // on a small board that's just the far edge itself, on a big
+  // board it's a few rows in. JSON row 0 is the screen bottom (the
+  // renderer Y-flips), so screen 'bottom' is rows [0, depth) and
+  // screen 'top' is rows [height - depth, height).
+  randomBand(edge) {
+    const dim = edge === 'top' || edge === 'bottom' ? this.height : this.width;
+    const depth = Math.max(1, Math.round(0.2 * dim));
+    if (edge === 'bottom') return [this.rng.rangeInt(0, this.width - 1), this.rng.rangeInt(0, depth - 1)];
+    if (edge === 'top') return [this.rng.rangeInt(0, this.width - 1), this.rng.rangeInt(this.height - depth, this.height - 1)];
+    if (edge === 'left') return [this.rng.rangeInt(0, depth - 1), this.rng.rangeInt(0, this.height - 1)];
+    return [this.rng.rangeInt(this.width - depth, this.width - 1), this.rng.rangeInt(0, this.height - 1)];
   }
 
   randomQuadrant() {
@@ -170,6 +192,23 @@ export function pinEdgesFor(value) {
   return PIN_EDGE_MAP[value] || PIN_EDGE_MAP.bottom;
 }
 
+// The edge to spawn on for spawnPosition 'away' (Sam, Dec 1): the
+// opposite side from the pins. A single pin edge has one opposite;
+// a pair of opposite pin edges (left+right or top+bottom) spawns
+// near a randomly chosen perpendicular edge; all four pin edges
+// has no away side, so null — the spawn falls back to random.
+const OPPOSITE_EDGE = { bottom: 'top', top: 'bottom', left: 'right', right: 'left' };
+export function awayEdgeFor(edges, rng) {
+  if (!edges || edges.length === 0) return null;
+  if (edges.length === 1) return OPPOSITE_EDGE[edges[0]] || null;
+  if (edges.length === 2) {
+    const set = new Set(edges);
+    if (set.has('left') && set.has('right')) return rng.rangeInt(0, 1) === 0 ? 'top' : 'bottom';
+    if (set.has('top') && set.has('bottom')) return rng.rangeInt(0, 1) === 0 ? 'left' : 'right';
+  }
+  return null;
+}
+
 // Place a pin ring along one screen edge of the layout. If that edge
 // is an EDGE border (from the edge flags), the pins sit one cell in —
 // edgeTop is JSON row 0 (the bottom on screen), edgeBottom is JSON
@@ -242,6 +281,10 @@ function tryGenerate(rng, cfg, color) {
   if (cfg.edgeLeft) for (const row of layout.cells) row[0] = T.EDGE;
   if (cfg.edgeRight) for (const row of layout.cells) row[layout.width - 1] = T.EDGE;
 
+  // The pin edges, for the player spawn position (Sam, Dec 1):
+  // in survival mode the enemy pins run along the bottom, and
+  // otherwise it's the rolled/chosen pin edges below.
+  let pinEdgesForSpawn = null;
   if (survivalMode) {
     // Survival mode: enemy pins along the bottom edge only, and nothing
     // else (Sam, Nov 28) — no edge cells anywhere. Unity's five
@@ -256,6 +299,7 @@ function tryGenerate(rng, cfg, color) {
     for (let x = 0; x < layout.width; x++) {
       layout.cells[0][x] = T.ENEMY_PIN;
     }
+    pinEdgesForSpawn = ['bottom'];
   } else {
     // Pins: the drifter's destination — in the hand-made levels it's
     // a full row of pin rings along the bottom edge of the screen, and
@@ -278,16 +322,38 @@ function tryGenerate(rng, cfg, color) {
         ? PIN_EDGE_SINGLE_SETS[rng.rangeInt(0, PIN_EDGE_SINGLE_SETS.length - 1)]
         : pinEdgesFor(cfg.pinEdges);
     for (const edge of edges) placePinsOnEdge(layout, edge, cfg);
+    pinEdgesForSpawn = edges;
+  }
+
+  // Player spawn position (Sam, Dec 1). 'random' is the current
+  // behaviour (the middle third of the board). 'away' spawns every
+  // player on the opposite side from the pins, within 20% of that
+  // edge — if the pins are on the right, the players start on the
+  // left. The away edge is rolled once per level (a pair of pin
+  // edges picks a perpendicular edge at random); all four pin edges
+  // has no away side, so it falls back to random. The EDGE
+  // separation is 1 instead of 3 here — the player is meant to be
+  // near an edge, so a one-cell buffer from a lethal edge border
+  // is enough, and it keeps the spawn placeable when the opposite
+  // edge is itself an edge border.
+  let playerSpawnFn = () => layout.randomInnerBox();
+  let playerSeparation = survivalMode ? {} : { [T.EDGE]: 3 };
+  if (cfg.spawnPosition === 'away') {
+    const awayEdge = awayEdgeFor(pinEdgesForSpawn, rng);
+    if (awayEdge) {
+      playerSpawnFn = () => layout.randomBand(awayEdge);
+      if (!survivalMode) playerSeparation = { [T.EDGE]: 1 };
+    }
   }
 
   const ok =
-    layout.layoutCells(T.PLAYER, () => layout.randomInnerBox(), cfg.playerCount, {
+    layout.layoutCells(T.PLAYER, playerSpawnFn, cfg.playerCount, {
       mustBePlacedOnEmpty: false,
       // In survival mode the drifter starts next to the ring — that IS the
       // game (wall it off or it walks into the void) — so no separation
       // from the edge there. Any separation is unsatisfiable on a small
       // ringed board anyway (every interior cell is 1 from the ring).
-      separation: survivalMode ? {} : { [T.EDGE]: 3 },
+      separation: playerSeparation,
     }) &&
     layout.layoutCells(T.ENEMY, () => layout.randomBox(), rv(rng, cfg.enemyCount), {
       separation: { [T.PLAYER]: 3 },

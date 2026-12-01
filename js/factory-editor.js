@@ -13,7 +13,7 @@
 // config shape (see generator.js DEFAULT_CONFIG). fill/read work on
 // the whole doc so the name, colour and theme are editable too, not
 // just the numbers.
-import { DEFAULT_CONFIG } from './generator.js?v=77';
+import { DEFAULT_CONFIG } from './generator.js?v=78';
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,6 +43,21 @@ function rangeRow(label, minId, maxId, min, max) {
 }
 function itemsRow(label, minId, maxId, mustId, atMostId, min, max) {
   return `<div class="field"><label>${label}</label><span class="range"><input type="number" id="${minId}" min="${min}" max="${max}"> – <input type="number" id="${maxId}" min="${min}" max="${max}"> ≥ <input type="number" id="${mustId}" min="0" max="${max}" title="Must collect at least this many"> ≤ <input type="number" id="${atMostId}" min="0" max="9" title="Collect no more than this many (0 = no limit)"></span></div>`;
+}
+
+// ---- Spawn position (radio buttons) ----
+// Where the player characters start. 'random' is the current
+// behaviour (the middle third of the board); 'away' spawns them on
+// the opposite side from the pins, within 20% of that edge.
+export const SPAWN_POSITION_OPTIONS = [
+  { value: 'random', label: 'Random' },
+  { value: 'away', label: 'Away from edge' },
+];
+
+function spawnPositionRow() {
+  const radios = SPAWN_POSITION_OPTIONS.map((opt) =>
+    `<label><input type="radio" name="fSpawnPosition" value="${opt.value}"> ${opt.label}</label>`).join('');
+  return `<div class="field"><label>Spawn position</label><span class="range">${radios}</span></div>`;
 }
 
 function pinEdgesRow() {
@@ -77,6 +92,7 @@ export function factoryFormHtml() {
   <div class="field"><label>Edge border</label><span class="range"><label><input type="checkbox" id="fEdgeTop"> top</label><label><input type="checkbox" id="fEdgeBottom"> bottom</label><label><input type="checkbox" id="fEdgeLeft"> left</label><label><input type="checkbox" id="fEdgeRight"> right</label></span></div>
   <h4>Characters</h4>
   <div class="field"><label>Players</label><input type="number" id="fPlayers" min="1" max="2"></div>
+  ${spawnPositionRow()}
   ${rangeRow('Enemies', 'fEnemyMin', 'fEnemyMax', 0, 4)}
   ${rangeRow('Bomb enemies', 'fBombMin', 'fBombMax', 0, 4)}
   ${rangeRow('Bomb enemies (6)', 'fBomb6Min', 'fBomb6Max', 0, 4)}
@@ -145,6 +161,10 @@ export function fillFactoryForm(doc) {
   const radio = document.querySelector(`input[name="fPinEdges"][value="${pin}"]`)
     || document.querySelector('input[name="fPinEdges"][value="bottom"]');
   if (radio) radio.checked = true;
+  const spawn = s.spawnPosition || 'random';
+  const spawnRadio = document.querySelector(`input[name="fSpawnPosition"][value="${spawn}"]`)
+    || document.querySelector('input[name="fSpawnPosition"][value="random"]');
+  if (spawnRadio) spawnRadio.checked = true;
 }
 
 // Read the form back into a factory doc, merged over `base` (a
@@ -194,6 +214,8 @@ export function readFactoryForm(base) {
   s.edgeRight = $('fEdgeRight').checked;
   const pin = document.querySelector('input[name="fPinEdges"]:checked');
   s.pinEdges = pin ? pin.value : 'bottom';
+  const spawn = document.querySelector('input[name="fSpawnPosition"]:checked');
+  s.spawnPosition = spawn ? spawn.value : 'random';
   return {
     ...base,
     name: $('fName').value.trim() || base.name || 'Untitled factory',
