@@ -1,14 +1,11 @@
 // Factories page — a card per generator factory, with icon chips for
-// what it contains, a pencil on each card to edit it, and a "+ New
-// factory" button to add one. Data comes from factories/index.json +
-// one JSON per factory; saved edits and custom factories come from
-// the same localStorage keys the menu's factory editor uses. The
-// editor panel uses the shared factory-editor module, so it covers
-// every field (Sam, Nov 28).
-import {
-  buildFactoryForm, fillFactoryForm, readFactoryForm,
-  applyFactoryOverride, newFactoryDoc,
-} from './factory-editor.js?v=61';
+// what it contains. Tapping a factory opens its own page
+// (factory.html), where every field is editable and the play buttons
+// live — no pencil, no scrolling to an editor panel (Sam, Nov 30).
+// Data comes from factories/index.json + one JSON per factory; saved
+// edits and custom factories come from the same localStorage keys the
+// menu's factory editor uses.
+import { applyFactoryOverride, newFactoryDoc } from './factory-editor.js?v=62';
 
 const FACTORY_OVERRIDE_KEY = 'stillpoint-factory-overrides';
 const CUSTOM_FACTORY_KEY = 'stillpoint-custom-factories';
@@ -49,8 +46,6 @@ const ICONS = {
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
   edge: () =>
     `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2"/></svg>`,
-  pencil: () =>
-    `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11.5 1.8a1.8 1.8 0 0 1 2.7 2.7L4.9 13.8l-3.4.7.7-3.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
 };
 
 // A min–max range: equal ends show as ×N ("×1"), different ends as "1–3".
@@ -100,6 +95,8 @@ function chipsFor(s) {
   return chips.join('');
 }
 
+// The card name opens the factory's own page (editable there, with
+// the play buttons); Generate plays a level straight away.
 function cardHtml(factory, { edited = false, custom = false } = {}) {
   const s = factory.settings;
   const badges = [];
@@ -110,7 +107,7 @@ function cardHtml(factory, { edited = false, custom = false } = {}) {
     ? `<p class="factory-note">${escapeHtml((factory.gaps && factory.gaps[0]) || 'Not generatable.')}</p>`
     : `<div class="factory-actions"><a class="btn primary" href="index.html?random&amp;factory=${encodeURIComponent(factory.id)}">Generate →</a></div>`;
   return `<article class="factory-card">
-    <h3><span class="factory-color" style="--fc:${escapeHtml(factory.color || '#5F869F')}"></span><a href="index.html?factory=${encodeURIComponent(factory.id)}">${escapeHtml(factory.name)}</a>${badges.join('')}<button class="icon-btn pencil-btn" type="button" data-edit="${encodeURIComponent(factory.id)}" data-custom="${custom ? '1' : ''}" aria-label="Edit ${escapeHtml(factory.name)}" title="Edit factory">${ICONS.pencil()}</button></h3>
+    <h3><span class="factory-color" style="--fc:${escapeHtml(factory.color || '#5F869F')}"></span><a href="factory.html?id=${encodeURIComponent(factory.id)}">${escapeHtml(factory.name)}</a>${badges.join('')}</h3>
     <p class="factory-theme">${escapeHtml(factory.theme || '')}</p>
     <div class="factory-chips">${chipsFor(s)}</div>
     ${actions}
@@ -153,135 +150,14 @@ async function render() {
   }
 }
 
-// ---- Editor ----
-
-let editingFactory = null;
-// Deleting a custom factory is a two-tap confirm, inline in the
-// button — the old native confirm() is auto-cancelled by automated
-// browsers, so the delete never ran there (live check, Nov 28).
-// First tap arms it, second tap deletes.
-let deleteArmed = false;
-
-function showEditor(factory) {
-  editingFactory = factory;
-  deleteArmed = false;
-  const edited = !factory.custom && !!readStore(FACTORY_OVERRIDE_KEY)[factory.id];
-  $('factoryEditName').innerHTML = `${escapeHtml(factory.name)}${edited ? ' <span class="tag-edited">edited</span>' : ''}`;
-  fillFactoryForm(factory);
-  $('factoryEditorPanel').hidden = false;
-  $('factoryResetBtn').textContent = factory.custom ? 'Delete factory' : 'Reset to shipped';
-  $('factoryEditStatus').textContent = '';
-  $('factoryEditorPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function saveEditing() {
-  if (!editingFactory) return null;
-  const doc = readFactoryForm(editingFactory);
-  if (editingFactory.custom) {
-    const custom = readStore(CUSTOM_FACTORY_KEY);
-    custom[doc.id] = { ...doc, custom: true };
-    writeStore(CUSTOM_FACTORY_KEY, custom);
-  } else {
-    const overrides = readStore(FACTORY_OVERRIDE_KEY);
-    const { custom: _custom, ...toStore } = doc;
-    overrides[doc.id] = toStore;
-    writeStore(FACTORY_OVERRIDE_KEY, overrides);
-  }
-  editingFactory = doc;
-  return doc;
-}
-
-async function findFactory(id) {
-  const { docs, custom } = await loadFactories();
-  const found = docs.find(({ doc }) => doc.id === id);
-  if (found) return { ...found.doc, custom: false };
-  const c = custom.find((doc) => doc.id === id);
-  if (c) return { ...c, custom: true };
-  return null;
-}
-
-// The pencil on a card (event delegation — the cards are rendered
-// as HTML). data-custom tells us whether it lives in the custom
-// store or is a shipped factory with an override.
-document.addEventListener('click', async (ev) => {
-  const btn = ev.target.closest('[data-edit]');
-  if (!btn) return;
-  const id = decodeURIComponent(btn.dataset.edit);
-  const factory = await findFactory(id);
-  if (!factory) return;
-  factory.custom = btn.dataset.custom === '1';
-  showEditor(factory);
-});
-
+// "+ New factory" creates the doc, saves it to the custom store so
+// its page can load it, and opens that page.
 $('addFactoryBtn').addEventListener('click', () => {
-  showEditor({ ...newFactoryDoc(), custom: true });
+  const doc = { ...newFactoryDoc(), custom: true };
+  const custom = readStore(CUSTOM_FACTORY_KEY);
+  custom[doc.id] = doc;
+  writeStore(CUSTOM_FACTORY_KEY, custom);
+  location.href = `factory.html?id=${encodeURIComponent(doc.id)}`;
 });
 
-$('factorySaveBtn').addEventListener('click', async () => {
-  const doc = saveEditing();
-  if (!doc) return;
-  await render();
-  showEditor(editingFactory);
-  $('factoryEditStatus').textContent = 'Saved — generating from this factory now uses your settings.';
-});
-
-$('factoryGenerateBtn').addEventListener('click', () => {
-  const doc = saveEditing();
-  if (!doc) return;
-  location.href = `index.html?random&factory=${encodeURIComponent(doc.id)}`;
-});
-
-$('factoryResetBtn').addEventListener('click', async () => {
-  if (!editingFactory) return;
-  if (editingFactory.custom) {
-    if (!deleteArmed) {
-      deleteArmed = true;
-      $('factoryResetBtn').textContent = 'Tap again to delete';
-      $('factoryEditStatus').textContent = `Tap "Tap again to delete" to permanently delete "${editingFactory.name}".`;
-      return;
-    }
-    deleteArmed = false;
-    const custom = readStore(CUSTOM_FACTORY_KEY);
-    delete custom[editingFactory.id];
-    writeStore(CUSTOM_FACTORY_KEY, custom);
-    $('factoryEditorPanel').hidden = true;
-    editingFactory = null;
-    await render();
-    return;
-  }
-  const overrides = readStore(FACTORY_OVERRIDE_KEY);
-  delete overrides[editingFactory.id];
-  writeStore(FACTORY_OVERRIDE_KEY, overrides);
-  const factory = await findFactory(editingFactory.id);
-  await render();
-  if (factory) {
-    showEditor(factory);
-    $('factoryEditStatus').textContent = 'Reset — back to the shipped settings.';
-  } else {
-    $('factoryEditorPanel').hidden = true;
-    editingFactory = null;
-  }
-});
-
-$('factoryDownloadBtn').addEventListener('click', () => {
-  if (!editingFactory) return;
-  const doc = readFactoryForm(editingFactory);
-  delete doc.custom;
-  const blob = new Blob([JSON.stringify(doc, null, 1) + '\n'], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${editingFactory.id}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-  $('factoryEditStatus').textContent = 'Downloaded — commit the file to factories/ to ship it.';
-});
-
-$('factoryCloseBtn').addEventListener('click', () => {
-  $('factoryEditorPanel').hidden = true;
-  editingFactory = null;
-});
-
-// The editor form is built once from the shared factory-editor
-// module (it covers every field).
-buildFactoryForm($('factoryFormHost'));
 render();

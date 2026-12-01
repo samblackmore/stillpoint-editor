@@ -1,11 +1,11 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-commit / hold-to-preview input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=61';
-import { Renderer } from './render.js?v=61';
-import { parseLevel } from './levels.js?v=61';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=61';
-import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=61';
-import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=61';
+import { Game } from './engine.js?v=62';
+import { Renderer } from './render.js?v=62';
+import { parseLevel } from './levels.js?v=62';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=62';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=62';
+import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=62';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';
@@ -78,12 +78,17 @@ function renderCrumbs(meta) {
   if (meta.kind === 'daily') {
     crumbs += sep + link('?daily', 'Daily') + sep + current(meta.seed);
   } else if (meta.kind === 'random') {
+    // The seed crumb is the regenerate control (Sam, Nov 30): tapping
+    // the level you're on rolls a fresh level from the same factory
+    // (a new seed), instead of replaying this one — Restart already
+    // does that. The factory crumb does the same.
+    const regenTitle = 'Tap to generate a new level from this factory';
     if (meta.factory) {
       crumbs += sep + link('factories.html', 'Factories')
         + sep + link(`?random&factory=${encodeURIComponent(meta.factory)}`, shortFactoryName(meta.factoryName || meta.factory))
-        + sep + current(`seed ${meta.seed}`);
+        + sep + `<a href="?random&amp;factory=${encodeURIComponent(meta.factory)}" class="crumb" title="${regenTitle}">${escapeHtml(`seed ${meta.seed}`)}</a>`;
     } else {
-      crumbs += sep + link('?random', 'Random') + sep + current(`seed ${meta.seed}`);
+      crumbs += sep + link('?random', 'Random') + sep + `<a href="?random" class="crumb" title="Tap to generate a new level">${escapeHtml(`seed ${meta.seed}`)}</a>`;
     }
   } else if (meta.kind === 'draft') {
     crumbs += sep + link('editor.html', 'Editor') + sep + current('Draft');

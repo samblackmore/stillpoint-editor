@@ -255,6 +255,20 @@ main {
 #savedView .intro { color: var(--muted); font-size: 14px; margin: 6px 0 8px; }
 #savedView .foot { color: var(--muted); font-size: 13px; margin: 24px 0 0; }
 
+/* Factory page: one factory, its editor form right on the page
+   (Sam, Nov 30). Same layout as the Factories list. */
+#factoryView {
+  max-width: 1080px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 12px 20px 60px;
+  overflow-y: auto;
+}
+
+#factoryView h2 { font-size: 22px; margin: 8px 0 4px; }
+#factoryView .intro { color: var(--muted); font-size: 14px; margin: 6px 0 12px; }
+#factoryView .foot { color: var(--muted); font-size: 13px; margin: 24px 0 0; }
+
 /* The save bookmark in the HUD: filled yellow once the current level
    is in the collection (Sam, Nov 30). */
 #saveBtn.saved svg path { fill: #ffc700; stroke: #ffc700; }

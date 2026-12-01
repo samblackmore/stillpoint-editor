@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4f6d82">
+<title>Factory — Stillpoint</title>
+<link rel="stylesheet" href="styles.css?v=62">
+</head>
+<body>
+<header class="top" id="siteHeader">
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="index.html" class="crumb home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 12h-3v9h-5v-6h-4v6H5v-9H2Z" fill="currentColor"/></svg></a><span class="crumb-sep" aria-hidden="true">›</span><a href="factories.html" class="crumb">Factories</a><span class="crumb-sep" aria-hidden="true">›</span><span class="crumb current" aria-current="page" id="crumbName">Factory</span>
+  </nav>
+</header>
+
+<main>
+  <section id="factoryView">
+    <h2 id="factoryName">Factory</h2>
+    <p class="intro" id="factoryTheme"></p>
+
+    <div class="btn-row" id="playRow">
+      <a class="btn primary" id="generateBtn" href="#">Generate a level →</a>
+    </div>
+    <p class="small" id="notGeneratable" hidden></p>
+
+    <div class="factory-form" id="factoryFormHost"></div>
+    <div class="btn-row">
+      <button class="btn primary" id="factorySaveBtn" type="button">Save factory</button>
+      <button class="btn" id="factoryGenerateBtn" type="button">Save &amp; generate a level</button>
+      <button class="btn" id="factoryResetBtn" type="button">Reset to shipped</button>
+      <button class="btn" id="factoryDownloadBtn" type="button">Download JSON</button>
+    </div>
+    <p class="small" id="factoryEditStatus"></p>
+
+    <p class="foot">Edits you save in the browser stay in your browser — Download JSON to commit one back to <code>factories/</code>.</p>
+  </section>
+</main>
+
+<script type="module" src="js/factory.js?v=62"></script>
+</body>
+</html>
