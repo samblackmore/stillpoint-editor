@@ -120,8 +120,8 @@
 //     level JSONs carry no colour, so one blue for now).
 //   - EndPoint prefab is white hex-outline segments: the safe zone is a
 //     white hex outline, with the small green waypoint diamond inside it.
-import { T } from './types.js?v=79';
-import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=79';
+import { T } from './types.js?v=80';
+import { MOVE_MS, MOVE_SNAP, MOVE_SNAP_MS } from './engine.js?v=80';
 
 // CollectableBase explosion (Unity): on pickup the 6 hex segments fly
 // apart in six directions — easeOutQuad over 1s (ExplodeTweenType 2),
@@ -145,7 +145,12 @@ const EXPLODE_MS = 1000;
 // itself stays drawn until the character lands (see drawSparkles),
 // so the pickup reads as one moment, not a vanish-then-wait.
 const SPARKLE_COUNT = 6;
-const SPARKLE_CLOUD_R = 0.6; // cloud radius, in hex radii (s)
+const SPARKLE_CLOUD_R = 1.125; // cloud radius, in hex radii (s) — the
+// player is a circle of radius 0.75s, so a 0.6s cloud sat entirely
+// behind it and only peeked out at the edges. 1.125s is the player's
+// radius plus 25% of its diameter (0.75 + 0.375), so the cloud
+// spreads past the player and reads as an airy ring around it
+// instead of overlapping it (Sam, Dec 1).
 const SPARKLE_DRIFT = 0.25; // drift speed, units/s (1 unit = one hex radius s)
 const SPARKLE_SIZE_K = 0.7; // diamond k for a 0.5-unit particle
 const SPARKLE_LIFE_MS = 1000; // base lifetime; each particle rolls 0.7–1.3x

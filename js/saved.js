@@ -1,7 +1,7 @@
 // Saved levels page — lists the local collection, plays and deletes
 // entries, and exports the whole collection as one JSON file to share
 // with Gubbins for committing to saved-levels/ in the repo.
-import { readSavedLevels, removeSavedLevel, exportCollection } from './saved-levels.js?v=79';
+import { readSavedLevels, removeSavedLevel, exportCollection } from './saved-levels.js?v=80';
 
 const $ = (id) => document.getElementById(id);
 

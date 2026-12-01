@@ -891,7 +891,7 @@ test('the renderer draws sparkles and safe/caught hexes, and game text is not se
   // cell, drifting very slowly so the cloud keeps its shape, each
   // particle fading + shrinking away on its own randomised lifetime.
   assert.ok(render.includes('SPARKLE_COUNT = 6'), 'the cloud is 6 particles, not 30');
-  assert.ok(render.includes('SPARKLE_CLOUD_R = 0.6'), 'the cloud starts spread around the cell');
+  assert.ok(render.includes('SPARKLE_CLOUD_R = 1.125'), 'the cloud spreads past the player (0.75s radius + 25% of its 1.5s diameter)');
   assert.ok(render.includes('SPARKLE_DRIFT = 0.25'), 'the drift is very slow');
   assert.ok(render.includes('lifeMs: SPARKLE_LIFE_MS * (0.7 + Math.random() * 0.6)'),
     'each particle rolls its own lifetime');
