@@ -7,9 +7,9 @@
 // around the seeds. Everything else is placed by rejection sampling with
 // minimum-separation rules (LayoutCells), retrying the whole level up to
 // 100 times when a placement fails.
-import { T } from './types.js?v=81';
-import { RNG } from './rng.js?v=81';
-import { Nav, ORIENTATION, neighbours } from './nav.js?v=81';
+import { T } from './types.js?v=82';
+import { RNG } from './rng.js?v=82';
+import { Nav, ORIENTATION, neighbours } from './nav.js?v=82';
 
 const DENSITY = { VerySparse: 1.5, Sparse: 1.3, Normal: 1, Dense: 0.75 };
 
@@ -30,7 +30,7 @@ export const DEFAULT_CONFIG = {
   floodCount: { min: 0, max: 0 },
   endPoints: { min: 1, max: 2, mustCollectAtLeast: 1, canCollectNoMoreThan: 0 },
   lures: { min: 0, max: 1, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
-  collectables: { min: 0, max: 2, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+  collectables: { min: 0, max: 2, mustCollectAtLeast: 0, canCollectNoMoreThan: 0, mustCollectAll: true },
   snow: { min: 0, max: 0 },
   survivalTurnCount: { min: 0, max: 0 },
   edgeBottom: false,
@@ -243,6 +243,7 @@ function tryGenerate(rng, cfg, color) {
   const couldCollect =
     cfg.endPoints.mustCollectAtLeast > 0 ||
     cfg.collectables.mustCollectAtLeast > 0 ||
+    (cfg.collectables.mustCollectAll !== false && cfg.collectables.max > 0) ||
     cfg.lures.mustCollectAtLeast > 0;
   const survivalMode = survival > 0 && !couldCollect;
   const density = DENSITY[cfg.wallDensity] ?? 1;
@@ -481,7 +482,12 @@ function tryGenerate(rng, cfg, color) {
   if (colCount > 0) {
     collectObjectives.push({
       ItemType: T.COLLECTABLE,
-      CollectAtLeast: cfg.collectables.mustCollectAtLeast,
+      // "Must collect all" (the default) means every diamond in this
+      // level — the count is rolled per level, so CollectAtLeast is
+      // the number actually placed, not the factory's ≥. When it's
+      // off, the ≥ value is the requirement, as before.
+      CollectAtLeast: cfg.collectables.mustCollectAll !== false
+        ? colCount : cfg.collectables.mustCollectAtLeast,
       CollectNoMoreThan: cfg.collectables.canCollectNoMoreThan,
     });
   }

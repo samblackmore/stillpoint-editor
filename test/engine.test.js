@@ -1321,6 +1321,64 @@ test('spawnPosition random keeps the middle-third spawn', () => {
   }
 });
 
+test('must collect all (default) makes the diamond objective require every diamond', () => {
+  // Sam, Dec 3: diamonds have a "must collect all" checkbox, on by
+  // default. The count is rolled per level, so the objective's
+  // CollectAtLeast is the number of diamonds actually in this level.
+  assert.equal(DEFAULT_CONFIG.collectables.mustCollectAll, true);
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    endPoints: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    lures: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 2, max: 3, mustCollectAtLeast: 1, canCollectNoMoreThan: 0, mustCollectAll: true },
+  };
+  for (let i = 0; i < 15; i++) {
+    const { level } = generateLevel(`must-all-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const diamonds = level.grid.flat().filter((t) => t === T.COLLECTABLE).length;
+    assert.ok(diamonds >= 2, 'the level has diamonds');
+    const obj = level.objectives.CollectItemObjectives.find((o) => o.ItemType === T.COLLECTABLE);
+    assert.ok(obj, 'a diamond collect objective exists');
+    assert.equal(obj.CollectAtLeast, diamonds, `must collect all ${diamonds} diamonds, not just the ≥ (${obj.CollectAtLeast})`);
+  }
+});
+
+test('must collect all off falls back to the ≥ value', () => {
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    endPoints: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    lures: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 2, max: 3, mustCollectAtLeast: 1, canCollectNoMoreThan: 0, mustCollectAll: false },
+  };
+  for (let i = 0; i < 15; i++) {
+    const { level } = generateLevel(`must-all-off-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const obj = level.objectives.CollectItemObjectives.find((o) => o.ItemType === T.COLLECTABLE);
+    assert.ok(obj, 'a diamond collect objective exists');
+    assert.equal(obj.CollectAtLeast, 1, 'the ≥ value is the requirement when must collect all is off');
+  }
+});
+
+test('must collect all missing from a factory still defaults to on', () => {
+  // A factory saved before this field existed has no mustCollectAll
+  // — it must behave as if the box were checked, not silently drop
+  // the diamond requirement.
+  const cfg = {
+    ...DEFAULT_CONFIG,
+    endPoints: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    lures: { min: 0, max: 0, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+    collectables: { min: 2, max: 2, mustCollectAtLeast: 0, canCollectNoMoreThan: 0 },
+  };
+  for (let i = 0; i < 10; i++) {
+    const { level } = generateLevel(`must-all-missing-${i}`, cfg);
+    assert.ok(level, 'a level generates');
+    const diamonds = level.grid.flat().filter((t) => t === T.COLLECTABLE).length;
+    const obj = level.objectives.CollectItemObjectives.find((o) => o.ItemType === T.COLLECTABLE);
+    assert.ok(obj, 'a diamond collect objective exists');
+    assert.equal(obj.CollectAtLeast, diamonds, 'missing mustCollectAll still requires every diamond');
+  }
+});
+
 test('pinEdges bottom keeps the hand-made pin row', () => {
   // The default: pins only along the bottom row (JSON row 0), as in
   // the hand-made levels.

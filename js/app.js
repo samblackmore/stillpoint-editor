@@ -1,11 +1,11 @@
 // App wiring for index.html: menu (daily, random), play view,
 // tap-to-commit / hold-to-preview input, HUD, best scores in localStorage.
-import { Game } from './engine.js?v=81';
-import { Renderer } from './render.js?v=81';
-import { parseLevel } from './levels.js?v=81';
-import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=81';
-import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=81';
-import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=81';
+import { Game } from './engine.js?v=82';
+import { Renderer } from './render.js?v=82';
+import { parseLevel } from './levels.js?v=82';
+import { generateLevel, dailySeed, DEFAULT_CONFIG } from './generator.js?v=82';
+import { buildFactoryForm, fillFactoryForm, readFactoryForm, applyFactoryOverride } from './factory-editor.js?v=82';
+import { readSavedLevels, upsertSavedLevel, buildSavedLevelEntry, savedLevelId, findSavedLevel } from './saved-levels.js?v=82';
 
 const $ = (id) => document.getElementById(id);
 const BEST_KEY = 'stillpoint-html-best';

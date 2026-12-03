@@ -13,7 +13,7 @@
 // config shape (see generator.js DEFAULT_CONFIG). fill/read work on
 // the whole doc so the name, colour and theme are editable too, not
 // just the numbers.
-import { DEFAULT_CONFIG } from './generator.js?v=81';
+import { DEFAULT_CONFIG } from './generator.js?v=82';
 
 const $ = (id) => document.getElementById(id);
 
@@ -41,8 +41,8 @@ export const PIN_EDGE_OPTIONS = [
 function rangeRow(label, minId, maxId, min, max) {
   return `<div class="field"><label>${label}</label><span class="range"><input type="number" id="${minId}" min="${min}" max="${max}"> – <input type="number" id="${maxId}" min="${min}" max="${max}"></span></div>`;
 }
-function itemsRow(label, minId, maxId, mustId, atMostId, min, max) {
-  return `<div class="field"><label>${label}</label><span class="range"><input type="number" id="${minId}" min="${min}" max="${max}"> – <input type="number" id="${maxId}" min="${min}" max="${max}"> ≥ <input type="number" id="${mustId}" min="0" max="${max}" title="Must collect at least this many"> ≤ <input type="number" id="${atMostId}" min="0" max="9" title="Collect no more than this many (0 = no limit)"></span></div>`;
+function itemsRow(label, minId, maxId, mustId, atMostId, min, max, extra = '') {
+  return `<div class="field"><label>${label}</label><span class="range"><input type="number" id="${minId}" min="${min}" max="${max}"> – <input type="number" id="${maxId}" min="${min}" max="${max}"> ≥ <input type="number" id="${mustId}" min="0" max="${max}" title="Must collect at least this many"> ≤ <input type="number" id="${atMostId}" min="0" max="9" title="Collect no more than this many (0 = no limit)">${extra}</span></div>`;
 }
 
 // ---- Spawn position (radio buttons) ----
@@ -101,10 +101,10 @@ export function factoryFormHtml() {
   ${rangeRow('Diggers', 'fDiggerMin', 'fDiggerMax', 0, 4)}
   ${rangeRow('Flood', 'fFloodMin', 'fFloodMax', 0, 4)}
   <h4>Items</h4>
-  <p class="form-hint">≥ is how many you must collect, ≤ is the most that counts (0 = no limit).</p>
+  <p class="form-hint">≥ is how many you must collect, ≤ is the most that counts (0 = no limit). When "Must collect all" is on, you must collect every diamond in the level and the ≥ is ignored.</p>
   ${itemsRow('Endpoints', 'fEndMin', 'fEndMax', 'fEndMust', 'fEndAtMost', 0, 4)}
   ${itemsRow('Lures', 'fLureMin', 'fLureMax', 'fLureMust', 'fLureAtMost', 0, 7)}
-  ${itemsRow('Diamonds', 'fDiamMin', 'fDiamMax', 'fDiamMust', 'fDiamAtMost', 0, 5)}
+  ${itemsRow('Diamonds', 'fDiamMin', 'fDiamMax', 'fDiamMust', 'fDiamAtMost', 0, 5, ' <label title="You must collect every diamond in the level"><input type="checkbox" id="fDiamMustAll"> Must collect all</label>')}
   ${rangeRow('Snow', 'fSnowMin', 'fSnowMax', 0, 4)}
   <h4>Objectives</h4>
   ${rangeRow('Survival turns', 'fSurvMin', 'fSurvMax', 0, 30)}
@@ -117,6 +117,11 @@ export function factoryFormHtml() {
 // at a time on a page.
 export function buildFactoryForm(host) {
   host.innerHTML = factoryFormHtml();
+  // Toggling "Must collect all" greys the ≥ out live — it's ignored
+  // while the box is checked, so it shouldn't look editable.
+  $('fDiamMustAll').addEventListener('change', () => {
+    $('fDiamMust').disabled = $('fDiamMustAll').checked;
+  });
 }
 
 // Fill the form from a factory doc. `doc.settings` is merged over
@@ -150,6 +155,11 @@ export function fillFactoryForm(doc) {
   setItems('fEndMin', 'fEndMax', 'fEndMust', 'fEndAtMost', s.endPoints);
   setItems('fLureMin', 'fLureMax', 'fLureMust', 'fLureAtMost', s.lures);
   setItems('fDiamMin', 'fDiamMax', 'fDiamMust', 'fDiamAtMost', s.collectables);
+  // "Must collect all" defaults to on — a factory saved before this
+  // field existed has no value, so missing means true. When it's on
+  // the ≥ is ignored, so the input is disabled to say so.
+  $('fDiamMustAll').checked = s.collectables.mustCollectAll !== false;
+  $('fDiamMust').disabled = $('fDiamMustAll').checked;
   setRange('fSnowMin', 'fSnowMax', s.snow);
   setRange('fSurvMin', 'fSurvMax', s.survivalTurnCount);
   $('fOrder').checked = !!s.orderObjective;
@@ -205,6 +215,7 @@ export function readFactoryForm(base) {
   s.endPoints = items('fEndMin', 'fEndMax', 'fEndMust', 'fEndAtMost', s.endPoints, 0, 4);
   s.lures = items('fLureMin', 'fLureMax', 'fLureMust', 'fLureAtMost', s.lures, 0, 7);
   s.collectables = items('fDiamMin', 'fDiamMax', 'fDiamMust', 'fDiamAtMost', s.collectables, 0, 5);
+  s.collectables.mustCollectAll = $('fDiamMustAll').checked;
   s.snow = range('fSnowMin', 'fSnowMax', s.snow, 0, 4);
   s.survivalTurnCount = range('fSurvMin', 'fSurvMax', s.survivalTurnCount, 0, 30);
   s.orderObjective = $('fOrder').checked;
